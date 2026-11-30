@@ -1,0 +1,57 @@
+/* yp_convert — design tokens (palet Yupi, tipografi, bentuk). Tanpa dependensi jaringan. */
+:root {
+  /* Merek */
+  --yp-red-500: #E30613;
+  --yp-red-600: #C00510;
+  --yp-red-50: #FFF1F2;
+  --yp-yellow-400: #FFD100;
+  --yp-yellow-100: #FEF9C3;
+
+  /* Kategori alat */
+  --yp-cat-pdf: #E30613;
+  --yp-cat-doc: #00AEEF;
+  --yp-cat-sheet: #2ECC71;
+  --yp-cat-slide: #FF7A00;
+  --yp-cat-image: #FF2E93;
+  --yp-cat-archive: #8E44AD;
+
+  /* Permukaan & teks */
+  --yp-bg-canvas: #F5F7FA;
+  --yp-bg-surface: #FFFFFF;
+  --yp-border: #E2E8F0;
+  --yp-border-strong: #CBD5E1;
+  --yp-text-primary: #1E293B;
+  --yp-text-secondary: #64748B;
+  /* Varian sedikit lebih gelap agar tetap AA (>= 4.5:1) di atas kanvas #F5F7FA */
+  --yp-text-secondary-strong: #546377;
+  --yp-text-disabled: #94A3B8;
+  --yp-bg-disabled: #F1F5F9;
+  --yp-status-success: #16A34A;
+  --yp-status-success-bg: #DCFCE7;
+  --yp-status-success-text: #15803D;
+  --yp-status-error: #DC2626;
+  --yp-status-error-bg: #FEF2F2;
+  --yp-status-error-text: #B91C1C;
+  --yp-status-warn-text: #92400E;
+
+  /* Tipografi (fallback stack rapi saat offline) */
+  --yp-font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --yp-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+
+  --yp-fs-h1: 1.75rem;
+  --yp-fs-h2: 1.25rem;
+  --yp-fs-title: 0.9375rem;
+  --yp-fs-body: 0.84375rem;
+
+  /* Bentuk */
+  --yp-radius-card: 16px;
+  --yp-radius-ctl: 12px;
+  --yp-radius-pill: 9999px;
+
+  --yp-shadow-card: 0 2px 10px rgba(15, 23, 42, 0.04);
+  --yp-shadow-hover: 0 12px 24px -6px rgba(227, 6, 19, 0.12);
+  --yp-shadow-pop: 0 16px 40px -8px rgba(15, 23, 42, 0.25);
+
+  --yp-topbar-h: 64px;
+  --yp-focus: 0 0 0 3px #FFFFFF, 0 0 0 5px #1E293B;
+}

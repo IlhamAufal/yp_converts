@@ -190,47 +190,9 @@ class Database extends Config
         ],
     ];
 
-    /**
-     * Koneksi SQLite untuk antrean converter (jobs, job_files, job_steps).
-     *
-     * @var array<string, mixed>
-     */
-    public array $converter = [
-        'DSN'         => '',
-        'hostname'    => '',
-        'username'    => '',
-        'password'    => '',
-        'database'    => '',
-        'DBDriver'    => 'SQLite3',
-        'DBPrefix'    => '',
-        'pConnect'    => false,
-        'DBDebug'     => true,
-        'charset'     => 'utf8',
-        'DBCollat'    => '',
-        'swapPre'     => '',
-        'encrypt'     => false,
-        'compress'    => false,
-        'strictOn'    => false,
-        'failover'    => [],
-        'port'        => 3306,
-        'foreignKeys' => true,
-        'busyTimeout' => 5000,
-        'synchronous' => null,
-        'dateFormat'  => [
-            'date'     => 'Y-m-d',
-            'datetime' => 'Y-m-d H:i:s',
-            'time'     => 'H:i:s',
-        ],
-    ];
-
     public function __construct()
     {
         parent::__construct();
-
-        $this->converter['database'] = WRITEPATH . 'database' . DIRECTORY_SEPARATOR . 'yp_convert.sqlite';
-        if (! is_dir(dirname($this->converter['database']))) {
-            @mkdir(dirname($this->converter['database']), 0775, true);
-        }
 
         // Ensure that we always set the database group to 'tests' if
         // we are currently running an automated test suite, so that

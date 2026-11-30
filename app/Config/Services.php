@@ -10,7 +10,7 @@ use App\Domain\Engines\ImageMagickConverter;
 use App\Domain\Engines\LibreOfficeConverter;
 use App\Domain\Infrastructure\EngineEnvironment;
 use App\Domain\Infrastructure\ProcessRunner;
-use App\Domain\Infrastructure\SqliteConnection;
+use App\Domain\Infrastructure\MysqlConnection;
 use App\Domain\Infrastructure\StorageManager;
 use CodeIgniter\Config\BaseService;
 use PDO;
@@ -112,19 +112,23 @@ class Services extends BaseService
         return new StorageManager(config(ConverterApp::class)->storageBase);
     }
 
-    /** Koneksi PDO SQLite untuk antrean (bukan koneksi database CI4). */
+    /** Koneksi PDO MySQL untuk antrean (bukan koneksi query-builder CI4); nilai dari Config\Database::$default (.env). */
     public static function jobDatabase(bool $getShared = true): PDO
     {
         if ($getShared) {
             return static::getSharedInstance('jobDatabase');
         }
 
-        $dir = WRITEPATH . 'database';
-        if (! is_dir($dir) && ! @mkdir($dir, 0775, true) && ! is_dir($dir)) {
-            throw new \RuntimeException('Folder database tidak dapat dibuat.');
-        }
+        $db = config(Database::class)->default;
 
-        return SqliteConnection::open($dir . DIRECTORY_SEPARATOR . 'yp_convert.sqlite');
+        return MysqlConnection::open([
+            'host'     => (string) $db['hostname'],
+            'port'     => (int) ($db['port'] ?? 3306),
+            'database' => (string) $db['database'],
+            'username' => (string) $db['username'],
+            'password' => (string) $db['password'],
+            'charset'  => (string) ($db['charset'] ?? 'utf8mb4'),
+        ]);
     }
 
     public static function jobQueue(bool $getShared = true): JobQueue

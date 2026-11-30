@@ -7,71 +7,84 @@ namespace App\Domain\Infrastructure;
 use PDO;
 
 /**
- * Satu-satunya sumber skema database converter.
- * Waktu disimpan sebagai integer epoch detik UTC.
+ * Satu-satunya sumber skema database converter (MySQL 8.0.16+ / InnoDB / utf8mb4).
+ * Waktu disimpan sebagai BIGINT epoch detik UTC. ID = ULID (CHAR(26), ascii_bin
+ * agar perbandingan case-sensitive dan urut leksikografis = urut waktu).
+ * Indeks didefinisikan inline karena MySQL tidak punya CREATE INDEX IF NOT EXISTS.
  */
 final class Schema
 {
+    private const OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+    private const ID   = 'CHAR(26) CHARACTER SET ascii COLLATE ascii_bin';
+
     /** @return list<string> */
     public static function statements(): array
     {
+        $id = self::ID;
+
         return [
-            'CREATE TABLE IF NOT EXISTS jobs (
-                id            TEXT PRIMARY KEY,
-                created_at    INTEGER NOT NULL,
-                updated_at    INTEGER NOT NULL,
-                queued_at     INTEGER NULL,
-                started_at    INTEGER NULL,
-                finished_at   INTEGER NULL,
-                state         TEXT NOT NULL DEFAULT \'draft\'
-                              CHECK (state IN (\'draft\',\'queued\',\'running\',\'done\',\'failed\',\'canceled\')),
-                action        TEXT NULL
-                              CHECK (action IS NULL OR action IN (\'convert\',\'merge_pdf\',\'archive\')),
-                target_format TEXT NULL,
+            "CREATE TABLE IF NOT EXISTS jobs (
+                id            $id NOT NULL,
+                created_at    BIGINT NOT NULL,
+                updated_at    BIGINT NOT NULL,
+                queued_at     BIGINT NULL,
+                started_at    BIGINT NULL,
+                finished_at   BIGINT NULL,
+                state         VARCHAR(16) NOT NULL DEFAULT 'draft',
+                action        VARCHAR(16) NULL,
+                target_format VARCHAR(32) NULL,
                 options_json  TEXT NULL,
-                owner_token   TEXT NOT NULL,
-                expires_at    INTEGER NOT NULL,
-                error         TEXT NULL
-            )',
-            'CREATE INDEX IF NOT EXISTS idx_jobs_owner_token ON jobs (owner_token)',
-            'CREATE INDEX IF NOT EXISTS idx_jobs_expires_at ON jobs (expires_at)',
-            'CREATE INDEX IF NOT EXISTS idx_jobs_state ON jobs (state, queued_at)',
+                owner_token   VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+                expires_at    BIGINT NOT NULL,
+                error         TEXT NULL,
+                PRIMARY KEY (id),
+                KEY idx_jobs_owner_token (owner_token),
+                KEY idx_jobs_expires_at (expires_at),
+                KEY idx_jobs_state (state, queued_at),
+                CONSTRAINT chk_jobs_state CHECK (state IN ('draft','queued','running','done','failed','canceled')),
+                CONSTRAINT chk_jobs_action CHECK (action IS NULL OR action IN ('convert','merge_pdf','archive'))
+            ) " . self::OPTS,
 
-            'CREATE TABLE IF NOT EXISTS job_files (
-                id            TEXT PRIMARY KEY,
-                job_id        TEXT NOT NULL REFERENCES jobs (id) ON DELETE CASCADE,
-                original_name TEXT NOT NULL,
-                stored_name   TEXT NOT NULL,
-                source_format TEXT NOT NULL,
-                size          INTEGER NOT NULL DEFAULT 0,
-                sort_order    INTEGER NOT NULL DEFAULT 0,
-                state         TEXT NOT NULL DEFAULT \'uploaded\'
-                              CHECK (state IN (\'uploaded\',\'queued\',\'running\',\'done\',\'failed\')),
-                output_name   TEXT NULL,
-                output_size   INTEGER NULL,
-                progress      INTEGER NOT NULL DEFAULT 0 CHECK (progress BETWEEN 0 AND 100),
-                error         TEXT NULL
-            )',
-            'CREATE INDEX IF NOT EXISTS idx_job_files_job_id ON job_files (job_id)',
-            'CREATE INDEX IF NOT EXISTS idx_job_files_state ON job_files (state)',
+            "CREATE TABLE IF NOT EXISTS job_files (
+                id            $id NOT NULL,
+                job_id        $id NOT NULL,
+                original_name VARCHAR(255) NOT NULL,
+                stored_name   VARCHAR(255) NOT NULL,
+                source_format VARCHAR(32) NOT NULL,
+                size          BIGINT NOT NULL DEFAULT 0,
+                sort_order    INT NOT NULL DEFAULT 0,
+                state         VARCHAR(16) NOT NULL DEFAULT 'uploaded',
+                output_name   VARCHAR(255) NULL,
+                output_size   BIGINT NULL,
+                progress      TINYINT UNSIGNED NOT NULL DEFAULT 0,
+                error         TEXT NULL,
+                PRIMARY KEY (id),
+                KEY idx_job_files_job_id (job_id),
+                KEY idx_job_files_state (state),
+                CONSTRAINT fk_job_files_job FOREIGN KEY (job_id) REFERENCES jobs (id) ON DELETE CASCADE,
+                CONSTRAINT chk_job_files_state CHECK (state IN ('uploaded','queued','running','done','failed')),
+                CONSTRAINT chk_job_files_progress CHECK (progress BETWEEN 0 AND 100)
+            ) " . self::OPTS,
 
-            'CREATE TABLE IF NOT EXISTS job_steps (
-                id            TEXT PRIMARY KEY,
-                job_file_id   TEXT NOT NULL REFERENCES job_files (id) ON DELETE CASCADE,
-                step_order    INTEGER NOT NULL,
-                converter_id  TEXT NOT NULL,
-                from_format   TEXT NOT NULL,
-                to_format     TEXT NOT NULL,
-                state         TEXT NOT NULL DEFAULT \'pending\'
-                              CHECK (state IN (\'pending\',\'running\',\'done\',\'failed\')),
-                duration_ms   INTEGER NULL
-            )',
-            'CREATE INDEX IF NOT EXISTS idx_job_steps_job_file_id ON job_steps (job_file_id, step_order)',
-            'CREATE INDEX IF NOT EXISTS idx_job_steps_state ON job_steps (state, converter_id)',
+            "CREATE TABLE IF NOT EXISTS job_steps (
+                id            $id NOT NULL,
+                job_file_id   $id NOT NULL,
+                step_order    INT NOT NULL,
+                converter_id  VARCHAR(64) NOT NULL,
+                from_format   VARCHAR(32) NOT NULL,
+                to_format     VARCHAR(32) NOT NULL,
+                state         VARCHAR(16) NOT NULL DEFAULT 'pending',
+                duration_ms   BIGINT NULL,
+                PRIMARY KEY (id),
+                KEY idx_job_steps_job_file_id (job_file_id, step_order),
+                KEY idx_job_steps_state (state, converter_id),
+                CONSTRAINT fk_job_steps_file FOREIGN KEY (job_file_id) REFERENCES job_files (id) ON DELETE CASCADE,
+                CONSTRAINT chk_job_steps_state CHECK (state IN ('pending','running','done','failed'))
+            ) " . self::OPTS,
         ];
     }
 
-    /** @return list<string> */
+    /** Urutan sesuai FK: anak dulu. @return list<string> */
     public static function dropStatements(): array
     {
         return [

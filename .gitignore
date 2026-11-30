@@ -4,47 +4,124 @@
 .env
 .env.*
 !.env.example
+*.pem
+*.key
 
 #-------------------------
 # Dependencies
 #-------------------------
 /vendor/
 /node_modules/
+composer.phar
 
 #-------------------------
 # Writable runtime files
+# Semua isi writable/ diabaikan kecuali file penjaga di bawah.
+# Subfolder baru otomatis diabaikan.
 #-------------------------
-writable/cache/*
-!writable/cache/index.html
+/writable/*
+!/writable/.htaccess
+!/writable/index.html
 
-writable/logs/*
-!writable/logs/index.html
+!/writable/cache/
+/writable/cache/*
+!/writable/cache/index.html
 
-writable/session/*
-!writable/session/index.html
+!/writable/logs/
+/writable/logs/*
+!/writable/logs/index.html
 
-writable/uploads/*
-!writable/uploads/index.html
+!/writable/session/
+/writable/session/*
+!/writable/session/index.html
 
-writable/debugbar/*
-!writable/debugbar/index.html
+!/writable/uploads/
+/writable/uploads/*
+!/writable/uploads/index.html
+
+!/writable/debugbar/
+/writable/debugbar/*
+!/writable/debugbar/index.html
 
 #-------------------------
-# Test & coverage output
+# PHPUnit / static analysis output
+# (phpunit.xml adalah konfigurasi proyek dan tetap dilacak)
 #-------------------------
-build/
-results/
-coverage/
 .phpunit.result.cache
 .phpunit.cache/
 .php-cs-fixer.cache
-phpunit.xml
-phpstan.neon
+.phpstan.cache/
+.psalm/
+/build/
+/results/
+/coverage/
+/clover.xml
+/junit.xml
 
 #-------------------------
-# Composer
+# Temporary & scratch files (termasuk buatan agent)
 #-------------------------
-composer.phar
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+*.log
+tmp/
+temp/
+scratch/
+sandbox/
+/tmp_*
+/temp_*
+/scratch*
+/debug_*
+/test_*
+/check_*
+/probe_*
+/repro_*
+/output/
+/outputs/
+/samples/
+/fixtures_tmp/
+
+#-------------------------
+# Test artifacts dari agent / browser / UAT
+#-------------------------
+/test-results/
+/playwright-report/
+/playwright/.cache/
+/.playwright-mcp/
+/screenshots/
+/evidence/
+/uat-evidence/
+/uat-output/
+UAT_*.md
+*.har
+*.trace.zip
+
+# Berkas hasil uji konversi (input/output buatan saat testing)
+tests/**/tmp/
+tests/**/_output/
+tests/**/_tmp/
+tests/_support/_output/
+tests/**/*.tmp
+
+#-------------------------
+# Tooling / agent state
+#-------------------------
+.kiro/
+.opencode/
+.claude/
+.cursor/
+.aider*
+.codebase-memory/
+graphify-out/
+.understand-anything/
+.hyperframes/
+.orca/
 
 #-------------------------
 # IDE / editor
@@ -53,8 +130,6 @@ composer.phar
 .vscode/
 *.sublime-project
 *.sublime-workspace
-*.swp
-*.swo
 nbproject/
 .history/
 
@@ -63,25 +138,12 @@ nbproject/
 #-------------------------
 .DS_Store
 Thumbs.db
+ehthumbs.db
 desktop.ini
+$RECYCLE.BIN/
 
 #-------------------------
-# Tooling / agent caches
+# Dokumen internal
 #-------------------------
-.opencode/
-.kiro/
-graphify-out/
-.understand-anything/
-
-#-------------------------
-# Misc
-#-------------------------
-*.log
-*.bak
-*.tmp
-
 docs
 PLAN.md
-# SQLite converter database
-writable/database/*
-!writable/database/.gitkeep
