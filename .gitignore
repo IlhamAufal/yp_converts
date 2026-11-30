@@ -1,0 +1,87 @@
+#-------------------------
+# Environment & secrets
+#-------------------------
+.env
+.env.*
+!.env.example
+
+#-------------------------
+# Dependencies
+#-------------------------
+/vendor/
+/node_modules/
+
+#-------------------------
+# Writable runtime files
+#-------------------------
+writable/cache/*
+!writable/cache/index.html
+
+writable/logs/*
+!writable/logs/index.html
+
+writable/session/*
+!writable/session/index.html
+
+writable/uploads/*
+!writable/uploads/index.html
+
+writable/debugbar/*
+!writable/debugbar/index.html
+
+#-------------------------
+# Test & coverage output
+#-------------------------
+build/
+results/
+coverage/
+.phpunit.result.cache
+.phpunit.cache/
+.php-cs-fixer.cache
+phpunit.xml
+phpstan.neon
+
+#-------------------------
+# Composer
+#-------------------------
+composer.phar
+
+#-------------------------
+# IDE / editor
+#-------------------------
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+nbproject/
+.history/
+
+#-------------------------
+# OS files
+#-------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+#-------------------------
+# Tooling / agent caches
+#-------------------------
+.opencode/
+.kiro/
+graphify-out/
+.understand-anything/
+
+#-------------------------
+# Misc
+#-------------------------
+*.log
+*.bak
+*.tmp
+
+docs
+PLAN.md
+# SQLite converter database
+writable/database/*
+!writable/database/.gitkeep
