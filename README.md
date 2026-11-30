@@ -1,110 +1,255 @@
-# CodeIgniter 4 Development
+# yp_convert
 
-[![PHPUnit](https://github.com/codeigniter4/CodeIgniter4/actions/workflows/test-phpunit.yml/badge.svg)](https://github.com/codeigniter4/CodeIgniter4/actions/workflows/test-phpunit.yml)
-[![PHPStan](https://github.com/codeigniter4/CodeIgniter4/actions/workflows/test-phpstan.yml/badge.svg)](https://github.com/codeigniter4/CodeIgniter4/actions/workflows/test-phpstan.yml)
-[![Psalm](https://github.com/codeigniter4/CodeIgniter4/actions/workflows/test-psalm.yml/badge.svg)](https://github.com/codeigniter4/CodeIgniter4/actions/workflows/test-psalm.yml)
-[![Coverage Status](https://coveralls.io/repos/github/codeigniter4/CodeIgniter4/badge.svg?branch=develop)](https://coveralls.io/github/codeigniter4/CodeIgniter4?branch=develop)
-[![Downloads](https://poser.pugx.org/codeigniter4/framework/downloads)](https://packagist.org/packages/codeigniter4/framework)
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/codeigniter4/CodeIgniter4)](https://packagist.org/packages/codeigniter4/framework)
-[![GitHub stars](https://img.shields.io/github/stars/codeigniter4/CodeIgniter4)](https://packagist.org/packages/codeigniter4/framework)
-[![GitHub license](https://img.shields.io/github/license/codeigniter4/CodeIgniter4)](https://github.com/codeigniter4/CodeIgniter4/blob/develop/LICENSE)
-[![contributions welcome](https://img.shields.io/badge/contributions-welcome-brightgreen.svg?style=flat)](https://github.com/codeigniter4/CodeIgniter4/pulls)
-<br>
+Website konversi file untuk pemakaian internal, dibangun di atas CodeIgniter 4 (PHP 8.2+). Pengguna mengunggah satu
+atau beberapa file, memilih format tujuan (atau aksi seperti gabung PDF), lalu mengunduh hasilnya. Semua proses
+berjalan di server sendiri, sehingga dokumen internal tidak dikirim ke layanan konversi publik.
 
-## What is CodeIgniter?
+Konsep dan alur konversinya diambil dari proyek Filee (C#/Avalonia, lisensi MIT) dan ditulis ulang dalam PHP.
 
-CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.
-More information can be found at the [official site](https://codeigniter.com).
+## Tujuan dan batasan
 
-This repository holds the source code for CodeIgniter 4 only.
-Version 4 is a complete rewrite to bring the quality and the code into a more modern version,
-while still keeping as many of the things intact that has made people love the framework over the years.
+**Tujuan**
 
-More information about the plans for version 4 can be found in [CodeIgniter 4](https://forum.codeigniter.com/forumdisplay.php?fid=28) on the forums.
+- Privasi dan kontrol penuh: pemrosesan di server internal, file dihapus otomatis setelah masa simpan (TTL).
+- Konversi multi-langkah: rute terbaik dicari otomatis di graf format, misalnya `MD → PDF → PNG`.
+- Keamanan eksekusi: validasi magic bytes, proses engine terisolasi, kapabilitas engine dibatasi.
+- Modular: logika konversi terpisah dari framework sehingga mudah diuji.
 
-### Documentation
+**Di luar cakupan v1**
 
-The [User Guide](https://codeigniter.com/user_guide/) is the primary documentation for CodeIgniter 4.
+- Bukan penyimpanan cloud permanen. File dihapus saat TTL habis.
+- Tidak ada penyuntingan isi dokumen di browser.
+- Tidak ada login atau SSO. Akses dipisahkan per sesi browser lewat `owner_token` anonim.
+- Kandidat tahap berikutnya: OCR, terjemahan, upscale AI, CAD, model 3D, font, e-book di luar Pandoc, login per
+  user, watch folder, unggah lewat URL.
 
-You will also find the [current **in-progress** User Guide](https://codeigniter4.github.io/CodeIgniter4/).
-As with the rest of the framework, it is a work in progress, and will see changes over time to structure, explanations, etc.
+## Cara kerja singkat
 
-You might also be interested in the [API documentation](https://codeigniter4.github.io/api/) for the framework components.
+- **CodeIgniter 4 hybrid.** CI4 menangani HTTP, filter, migrasi, dan CLI `spark`. Logika konversi ada di
+  `app/Domain` sebagai PHP murni dan tidak boleh bergantung pada kelas CI4.
+- **Engine hanya lewat CLI.** Konversi dijalankan oleh binary eksternal lewat `proc_open` dengan array argumen
+  (tanpa shell), timeout, dan jalur binary dari konfigurasi.
+- **Konversi tidak berjalan di request web.** Request hanya menerima upload dan membuat job. Worker CLI
+  (`php spark convert:worker`) yang mengeksekusi.
+- **Rute multi-langkah.** `RoutePlanner` (Dijkstra, maksimal 3 langkah) mencari rute terpendek. Biaya standar
+  sisi graf adalah 10, konversi lossy atau lambat 15 sampai 30. Bila biaya seri, urutan prioritas engine di
+  `app/Config/Engines.php` menjadi penentu.
+- **Penyimpanan di luar web root.** Upload, folder kerja, dan output ada di `writable/storage/`.
+- **File dihapus otomatis** setelah TTL (default 24 jam) lewat `php spark convert:cleanup`.
 
-## Important Change with index.php
+### Alur penggunaan
 
-`index.php` is no longer in the root of the project! It has been moved inside the *public* folder,
-for better security and separation of components.
+1. Browser membuka halaman utama dan mendapat cookie `owner_token`.
+2. Setiap file yang di-drop dikirim ke `POST /api/upload`, dideteksi tipe aslinya, dan masuk ke job berstatus `draft`.
+3. `GET /api/targets?job_id=<id>` mengembalikan format tujuan yang valid untuk semua file dalam job. Format yang
+   rutenya ada tetapi engine-nya belum terpasang dikembalikan dengan `available: false` dan alasannya.
+4. `POST /api/jobs` mengunci rute per file dan mengubah job menjadi `queued`.
+5. Worker mengambil job, menjalankan tiap langkah, lalu menulis hasil ke folder output.
+6. UI melakukan polling `GET /api/jobs/<id>` (tiap 1 sampai 2 detik) sampai status `done`, `failed`, atau `canceled`.
+7. Hasil diunduh lewat `GET /api/jobs/<id>/download`: satu file langsung, banyak file sebagai ZIP.
 
-This means that you should configure your web server to "point" to your project's *public* folder, and
-not to the project root. A better practice would be to configure a virtual host to point there. A poor practice would be to point your web server to the project root and expect to enter *public/...*, as the rest of your logic and the
-framework are exposed.
+Status job: `draft`, `queued`, `running`, `done`, `failed`, `canceled`. Job yang `queued` atau `running` bisa
+dibatalkan lewat `DELETE /api/jobs/<id>`.
 
-**Please** read the user guide for a better explanation of how CI4 works!
+## Status
 
-## Repository Management
+| Fase | Isi | Status |
+|---|---|---|
+| 1 | Inti domain: `FormatRegistry`, `RoutePlanner`, `ProcessRunner`, `OutputPathResolver`, `ImageMagickConverter`, `LibreOfficeConverter`, perintah `convert:engines` dan `convert:run` | Sudah ada di kode |
+| 2 | Skema MySQL (`jobs`, `job_files`, `job_steps`), `JobQueue`, `JobRunner`, `convert:worker`, `convert:cleanup` | Sudah ada di kode |
+| 3 | REST API, `OwnerTokenFilter`, throttle, UI drag-and-drop | Sedang dikerjakan. Sudah ada: halaman `home`, `tokens.css`, `app.css`, `api-client.js`, logo dan sprite ikon, `OwnerContext`, `ApiResponse`, `ApiException`. Belum ada: controller API, `OwnerTokenFilter`, `ApiThrottleFilter`, `workspace.js`. `Routes.php` baru berisi rute `/` |
+| 4 | Merge PDF, PDF ke gambar (Ghostscript), arsip, audio/video (FFmpeg), hardening produksi, panduan deployment, `THIRD-PARTY-NOTICES.md` | Belum dimulai |
 
-CodeIgniter is developed completely on a volunteer basis. As such, please give up to 7 days
-for your issues to be reviewed. If you haven't heard from one of the team in that time period,
-feel free to leave a comment on the issue so that it gets brought back to our attention.
+Kriteria selesai tiap fase:
 
-> [!IMPORTANT]
-> We use GitHub issues to track **BUGS** and to track approved **DEVELOPMENT** work packages.
-> We use our [forum](http://forum.codeigniter.com) to provide SUPPORT and to discuss
-> FEATURE REQUESTS.
+- **Fase 1:** konversi tunggal dan multi-langkah (`DOCX → PDF → PNG`) berjalan lewat CLI dan semua unit test lulus.
+- **Fase 2:** beberapa worker berjalan bersamaan tanpa bentrok data, dan tidak ada file yatim saat job dibatalkan.
+- **Fase 3:** seluruh alur pengguna berjalan di browser dan lulus uji dasar: upload ekstensi palsu, path traversal,
+  akses lintas token.
+- **Fase 4:** merge PDF, PDF ke gambar, arsip, dan audio/video berjalan dengan hardening tiap engine.
 
-If you raise an issue here that pertains to support or a feature request, it will
-be closed! If you are not sure if you have found a bug, raise a thread on the forum first -
-someone else may have encountered the same thing.
+## Cakupan format (target v1)
 
-Before raising a new GitHub issue, please check that your bug hasn't already
-been reported or fixed.
+| Kategori | Format | Engine |
+|---|---|---|
+| Gambar | JPG, PNG, WEBP, GIF, BMP, TIFF, ICO, SVG (rasterisasi) | ImageMagick |
+| Dokumen Office | DOCX, DOC, XLSX, XLS, PPTX, PPT, ODT, ODS, ODP, RTF | LibreOffice headless |
+| Teks dan markup | PDF, TXT, MD, HTML | Pandoc, Ghostscript, LibreOffice |
+| Arsip | ZIP, 7Z, TAR, GZ | 7-Zip / `ZipArchive` |
+| Audio dan video (v1.1) | MP4, WEBM, MP3, WAV, OGG | FFmpeg |
 
-We use pull requests (PRs) for CONTRIBUTIONS to the repository.
-We are looking for contributions that address one of the reported bugs or
-approved work packages.
+Aksi khusus (prioritas P1, fase 4): gabung beberapa PDF dengan urutan yang bisa diatur, PDF ke gambar, dan
+kompres file ke arsip ZIP/7Z.
 
-Do not use a PR as a form of feature request.
-Unsolicited contributions will only be considered if they fit nicely
-into the framework roadmap.
-Remember that some components that were part of CodeIgniter 3 are being moved
-to optional packages, with their own repository.
+Format yang tidak terdaftar di `app/Config/Formats.php` disembunyikan dari UI. Format yang rutenya ada tetapi
+engine-nya belum terpasang tetap tampil dalam keadaan nonaktif beserta alasannya.
 
-## Contributing
+## Kebutuhan sistem
 
-We **are** accepting contributions from the community! It doesn't matter whether you can code, write documentation, or help find bugs,
-all contributions are welcome.
+- PHP 8.2 atau lebih baru, dengan ekstensi `intl`, `mbstring`, `fileinfo`, `pdo_mysql`.
+- MySQL 8.0.16 atau lebih baru (InnoDB, utf8mb4). Antrean memakai `FOR UPDATE SKIP LOCKED`.
+- Composer.
+- Binary engine sesuai kebutuhan. Yang belum terpasang hanya menonaktifkan format terkait:
+  ImageMagick 7, LibreOffice 7, Ghostscript 9.50, Pandoc 2, 7-Zip, FFmpeg 4.
 
-Please read the [*Contributing to CodeIgniter*](https://github.com/codeigniter4/CodeIgniter4/blob/develop/contributing/README.md).
+Jalur binary, versi minimum, dan timeout per engine diatur di `app/Config/Engines.php`. Nilainya bisa ditimpa dari
+`.env`, misalnya `engines.magick.path = /opt/im/bin/magick`.
 
-CodeIgniter has had thousands on contributions from people since its creation. This project would not be what it is without them.
+## Instalasi
 
-<a href="https://github.com/codeigniter4/CodeIgniter4/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=codeigniter4/CodeIgniter4" />
-</a>
+```bash
+composer install
+cp env .env        # lalu sesuaikan, lihat bagian Konfigurasi
+php spark migrate
+php spark convert:engines
+```
 
-Made with [contrib.rocks](https://contrib.rocks).
+Arahkan web server ke folder `public/`, bukan ke root proyek. Pengguna web server dan worker harus bisa menulis ke
+`writable/`.
 
-## Server Requirements
+## Konfigurasi
 
-PHP version 8.2 or higher is required, with the following extensions installed:
+Atur di `.env`:
 
-- [intl](http://php.net/manual/en/intl.requirements.php)
-- [mbstring](http://php.net/manual/en/mbstring.installation.php)
+```ini
+CI_ENVIRONMENT = development
+app.baseURL = 'http://localhost/yp_convert'
 
-> [!WARNING]
-> - The end of life date for PHP 7.4 was November 28, 2022.
-> - The end of life date for PHP 8.0 was November 26, 2023.
-> - The end of life date for PHP 8.1 was December 31, 2025.
-> - If you are still using a PHP version below 8.2, you should upgrade immediately.
-> - The end of life date for PHP 8.2 will be December 31, 2026.
+database.default.hostname = localhost
+database.default.database = yp_convert
+database.default.username = <user>
+database.default.password = <password>
+database.default.DBDriver = MySQLi
+database.default.port = 3306
 
-Additionally, make sure that the following extensions are enabled in your PHP:
+# Opsional: jalur binary engine
+# engines.soffice.path = /usr/bin/soffice
+```
 
-- json (enabled by default - don't turn it off)
-- [mysqlnd](http://php.net/manual/en/mysqlnd.install.php) if you plan to use MySQL
-- [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library
+Berkas konfigurasi aplikasi di `app/Config/`:
 
-## Running CodeIgniter Tests
+| Berkas | Isi |
+|---|---|
+| `ConverterApp.php` | Ukuran maksimal per file dan per job, jumlah file maksimal per job, TTL, jalur dasar penyimpanan. |
+| `Engines.php` | Jalur binary, versi minimum, timeout, dan urutan prioritas engine. |
+| `Formats.php` | Format yang boleh tampil di UI. |
 
-Information on running the CodeIgniter test suite can be found in the [README.md](tests/README.md) file in the tests directory.
+`.env` berisi kredensial dan tidak boleh dikomit.
+
+## Menjalankan di server
+
+Jalankan satu atau lebih worker sebagai proses terus-menerus (systemd, supervisor, atau container), dan jadwalkan
+pembersihan lewat cron:
+
+```bash
+php spark convert:worker
+*/10 * * * * php /path/ke/yp_convert/spark convert:cleanup
+```
+
+Beberapa worker aman dijalankan bersamaan. Antrean diklaim secara atomik dan paralelisme per engine dihormati
+(misalnya LibreOffice hanya satu proses pada satu waktu). Worker menonaktifkan pencatatan query CI4 dan keluar
+bersih bila memorinya melewati `--max-memory`, sehingga supervisor perlu memulai ulang prosesnya.
+
+## Perintah CLI
+
+| Perintah | Fungsi |
+|---|---|
+| `php spark convert:engines [--json]` | Menampilkan status tiap engine: tersedia atau tidak, versi, alasan. |
+| `php spark convert:run <file> --to <format> [--out <dir>] [--route-only]` | Mengonversi satu file lewat CLI. `--route-only` hanya menampilkan rute. |
+| `php spark convert:worker [--once] [--max-jobs N] [--sleep S] [--stale S] [--max-memory MB]` | Menjalankan worker antrean. Boleh dijalankan paralel. |
+| `php spark convert:cleanup [--dry-run]` | Menghapus job kedaluwarsa (termasuk draft yang ditinggalkan) dan folder yatim. Jalankan lewat cron tiap 10 sampai 15 menit. |
+
+## Antarmuka pengguna
+
+Desain mengikuti identitas visual yupi.co.id (merah Yupi `#E30613`, aksen kuning `#FFD100`, sudut membulat) dengan
+alur kerja ala iLovePDF. Detailnya ada di `docs/panduan_desain_ui_ux_yp_convert.md`.
+
+1. **Beranda:** dropzone besar dan grid kartu alat (Office ke PDF, PDF ke gambar, konversi gambar, gabung PDF,
+   arsip, audio/video), dengan filter kategori.
+2. **Ruang kerja:** kartu file di kiri (lencana format hasil magic bytes, tombol hapus), sidebar opsi di kanan
+   (format tujuan, tombol **Konversi Sekarang**). Format yang engine-nya belum ada tampil nonaktif dengan alasan.
+3. **Progres dan unduhan:** progress bar, status per file dan langkah rute aktif, tombol batal, lalu tombol unduh
+   dan pengingat bahwa file dihapus dalam 24 jam.
+
+Aset frontend ada di `public/assets/` tanpa build step. Setiap request `POST` dan `DELETE` membawa token CSRF
+lewat header, dan upload dibatasi maksimal 2 unggahan paralel dari browser.
+
+## Pengujian
+
+```bash
+composer test
+# atau
+vendor/bin/phpunit
+```
+
+- `tests/Domain` menguji inti konversi tanpa memuat CI4: `FormatRegistry`, `RoutePlanner`, `OutputPathResolver`,
+  `FileSniffer`, `ProcessRunner`, `StorageManager`, `Schema`, `JobQueue`, `JobRunner`, dan converter.
+- Tes converter dilewati bila binary-nya tidak terpasang. Tes antrean membutuhkan koneksi MySQL.
+- Direncanakan di fase 3: `tests/Feature` untuk alur API penuh (`POST /api/upload` sampai download) dan tes
+  keamanan: file PHP/EXE berekstensi `.jpg` atau `.pdf`, nama file berbahaya (`../../etc/passwd`, `-flag`,
+  karakter kontrol), dan akses lintas `owner_token` yang harus menghasilkan 403 atau 404.
+
+## Struktur proyek
+
+```text
+app/
+  Commands/        Perintah spark convert:*
+  Config/          ConverterApp, Engines, Formats, Routes, Filters, Services
+  Controllers/     Home (halaman utama); controller API menyusul (Api/Upload, Target, Job, Download)
+  Database/        Migrasi tabel jobs, job_files, job_steps
+  Domain/          PHP murni, tanpa dependensi CI4
+    Core/            FormatRegistry, RoutePlanner, JobQueue, JobRunner, Converter, OutputPathResolver
+    Engines/         ImageMagickConverter, LibreOfficeConverter (engine lain menyusul di fase 4)
+    Infrastructure/  ProcessRunner, EngineEnvironment, StorageManager, FileSniffer, Schema, MysqlConnection
+  Filters/         OwnerTokenFilter, ApiThrottleFilter (belum ada)
+  Libraries/       OwnerContext, ApiResponse, ApiException
+  Views/           home
+public/            Satu-satunya folder yang diekspos web server (assets/css, js, img)
+writable/          Di luar web root: storage/upload, storage/work, storage/out
+tests/Domain/      Unit test
+docs/              PRD, arsitektur, panduan UI/UX
+```
+
+## Data dan konkurensi
+
+Antrean memakai tiga tabel MySQL: `jobs`, `job_files`, `job_steps`. Skema didefinisikan sekali di
+`Domain/Infrastructure/Schema.php` dan diterapkan lewat migrasi CI4. Domain mengakses database lewat PDO, bukan
+kelas CI4. Waktu disimpan sebagai epoch detik UTC dan ID berupa ULID.
+
+- Setiap operasi tulis antrean berjalan dalam transaksi dan diulang otomatis (maksimal 3 kali) saat terkena
+  deadlock atau lock wait timeout.
+- Klaim job memakai `SELECT ... FOR UPDATE SKIP LOCKED`, sehingga beberapa worker tidak mengambil job yang sama.
+- Batas paralelisme per engine dijaga dengan advisory lock `GET_LOCK` per converter.
+- Saat dibatalkan atau melewati timeout, seluruh process group engine dihentikan agar tidak ada proses `soffice.bin`
+  atau `ffmpeg` yang tertinggal.
+
+## Keamanan
+
+- Tipe file dideteksi dari magic bytes (`FileSniffer`), bukan dari ekstensi atau `Content-Type`. File skrip dan
+  executable ditolak saat upload walau ekstensinya diganti.
+- Nama file pengguna tidak dipakai di disk. Jalur dibangun dari ULID dan divalidasi dengan `realpath()`.
+- File sumber di `upload/` tidak pernah diubah oleh converter.
+- Argumen nama file ke engine selalu diawali `./` atau dipisah dengan `--`.
+- Hardening per engine: `policy.xml` ImageMagick yang menonaktifkan coder berbahaya (MSL, MVG, URL, HTTP, FTP),
+  `-dSAFER -dBATCH -dNOPAUSE` di Ghostscript, profil LibreOffice terpisah per job dengan makro dinonaktifkan.
+- Pada produksi, jalankan worker dengan user OS terbatas atau di container tanpa akses jaringan keluar.
+- Akses dipisahkan per `owner_token` acak di cookie (`HttpOnly`, `SameSite=Lax`, `Secure` saat HTTPS).
+  Pengguna hanya bisa melihat dan mengunduh job miliknya.
+- Rencana fase 3: CSRF pada semua endpoint `POST` dan `DELETE`, rate limiting per IP dan per token, serta header
+  `X-Content-Type-Options: nosniff` dan `Content-Disposition: attachment` pada unduhan.
+
+## Dokumentasi
+
+- `PLAN.md`: ringkasan rencana, konsep Filee yang dipindahkan, yang tidak dibawa, dan keputusan desain.
+- `docs/product_requirements_document_prd.md`: kebutuhan fungsional (FR-01 sampai FR-11) dan non-fungsional,
+  cakupan format, alur pengguna, fase rilis.
+- `docs/arsitektur_sistem_yp_convert.md`: struktur kode, model data, alur konversi, kontrak `Converter`, keamanan.
+- `docs/panduan_desain_ui_ux_yp_convert.md`: desain UI/UX, token warna, komponen, responsivitas.
+
+## Lisensi dan atribusi
+
+Proyek internal (`proprietary`). Bila kode Filee disalin dan bukan hanya konsepnya, sertakan teks lisensi MIT dan
+hak cipta aslinya ("Myeonggu Kim (KnifeLemon) and Filee contributors"). Nama dan logo Filee tidak dipakai. Binary
+pihak ketiga yang dipasang di server punya lisensi sendiri (misalnya Ghostscript AGPL, LibreOffice MPL, FFmpeg
+LGPL/GPL tergantung build). Catatannya dikumpulkan di `THIRD-PARTY-NOTICES.md` bila proyek dibagikan keluar
+(dijadwalkan di fase 4).

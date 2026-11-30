@@ -2,6 +2,10 @@
 
 namespace Config;
 
+use App\Filters\ApiCsrfFilter;
+use App\Filters\ApiThrottleFilter;
+use App\Filters\OwnerTokenFilter;
+use App\Filters\SecurityHeadersFilter;
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
 use CodeIgniter\Filters\CSRF;
@@ -34,6 +38,10 @@ class Filters extends BaseFilters
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
+        'ownertoken'    => OwnerTokenFilter::class,
+        'apithrottle'   => ApiThrottleFilter::class,
+        'apicsrf'       => ApiCsrfFilter::class,
+        'apisecurity'   => SecurityHeadersFilter::class,
     ];
 
     /**
@@ -106,5 +114,11 @@ class Filters extends BaseFilters
      *
      * @var array<string, array<string, list<string>>>
      */
-    public array $filters = [];
+    public array $filters = [
+        // Urutan penting: owner_token dulu (dipakai throttle), throttle sebelum CSRF agar percobaan gagal ikut dibatasi.
+        'ownertoken'  => ['before' => ['/', 'api/*']],
+        'apithrottle' => ['before' => ['api/*']],
+        'apicsrf'     => ['before' => ['api/*']],
+        'apisecurity' => ['after' => ['/', 'api/*']],
+    ];
 }

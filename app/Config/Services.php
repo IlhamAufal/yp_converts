@@ -12,6 +12,7 @@ use App\Domain\Infrastructure\EngineEnvironment;
 use App\Domain\Infrastructure\ProcessRunner;
 use App\Domain\Infrastructure\MysqlConnection;
 use App\Domain\Infrastructure\StorageManager;
+use App\Libraries\OwnerContext;
 use CodeIgniter\Config\BaseService;
 use PDO;
 
@@ -129,6 +130,16 @@ class Services extends BaseService
             'password' => (string) $db['password'],
             'charset'  => (string) ($db['charset'] ?? 'utf8mb4'),
         ]);
+    }
+
+    /** Identitas anonim request ini (diisi OwnerTokenFilter). */
+    public static function ownerContext(bool $getShared = true): OwnerContext
+    {
+        if ($getShared) {
+            return static::getSharedInstance('ownerContext');
+        }
+
+        return new OwnerContext();
     }
 
     public static function jobQueue(bool $getShared = true): JobQueue

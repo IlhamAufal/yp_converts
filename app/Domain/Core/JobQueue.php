@@ -430,6 +430,36 @@ final class JobQueue
         return $out;
     }
 
+    // ------------------------------------------------------------ listing
+
+    /**
+     * Job non-draft milik owner, terbaru dulu, beserta files_count dan progress (rata-rata progres file).
+     *
+     * @return list<array<string,mixed>>
+     */
+    public function listByOwner(string $ownerToken, int $limit = 20): array
+    {
+        $limit = max(1, min(100, $limit));
+
+        // $limit sudah int terkunci; LIMIT tidak bisa di-bind dengan emulate_prepares=false.
+        return $this->rows(
+            'SELECT j.id, j.state, j.action, j.target_format, j.expires_at, j.created_at, j.error,
+                    (SELECT COUNT(*) FROM job_files f WHERE f.job_id = j.id) AS files_count,
+                    (SELECT COALESCE(AVG(f.progress), 0) FROM job_files f WHERE f.job_id = j.id) AS progress
+             FROM jobs j
+             WHERE j.owner_token = ? AND j.state <> \'draft\'
+             ORDER BY j.created_at DESC, j.id DESC
+             LIMIT ' . $limit,
+            [$ownerToken],
+        );
+    }
+
+    /** Total byte input + output semua job yang masih tersimpan (untuk batas penyimpanan global). */
+    public function totalStoredBytes(): int
+    {
+        return (int) $this->scalar('SELECT COALESCE(SUM(size + COALESCE(output_size, 0)), 0) FROM job_files');
+    }
+
     // ------------------------------------------------------------- internal
 
     private function now(): int
