@@ -70,6 +70,11 @@ class Security extends BaseConfig
      * --------------------------------------------------------------------------
      *
      * Regenerate CSRF Token on every submission.
+     *
+     * false: SPA mengirim banyak upload/DELETE paralel; regenerate per request membuat token
+     * request lain kedaluwarsa (race). Token tetap terikat cookie HttpOnly SameSite=Lax dan
+     * kedaluwarsa dalam $expires. SecurityHeadersFilter mengirim token terkini di header
+     * X-CSRF-TOKEN pada setiap respons /api/* supaya frontend bisa menyegarkan diri.
      */
     public bool $regenerate = false;
 

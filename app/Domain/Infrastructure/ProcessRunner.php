@@ -16,6 +16,9 @@ class ProcessRunner
 {
     private const READ_CHUNK = 8192;
 
+    /** Jeda minimum antar panggilan isCanceled (nanodetik): 100 ms. */
+    private const CANCEL_POLL_NS = 100_000_000;
+
     /**
      * @param list<string> $command
      * @param array<string,string> $env Tambahan variabel lingkungan (digabung dengan env saat ini)
@@ -75,6 +78,7 @@ class ProcessRunner
         }
 
         $start = hrtime(true);
+        $pipes = [];
         $proc  = @proc_open($command, $spec, $pipes, $cwd, $envArg, ['bypass_shell' => true]);
 
         if (! is_resource($proc)) {
@@ -85,8 +89,7 @@ class ProcessRunner
 
         fclose($pipes[0]);
 
-        $out = $err = '';
-        $bufs = [1 => '', 2 => ''];
+        $bufs    = [1 => '', 2 => ''];
         $streams = [];
         if (! $isWindows) {
             stream_set_blocking($pipes[1], false);
@@ -94,10 +97,14 @@ class ProcessRunner
             $streams = [1 => $pipes[1], 2 => $pipes[2]];
         }
 
-        $timedOut = $canceled = false;
+        $timedOut = $canceled = $overflow = false;
         $exitCode = -1;
         $deadline = $start + max(0, $timeoutSeconds) * 1_000_000_000;
         $exited   = false;
+        $pid      = (int) (proc_get_status($proc)['pid'] ?? 0);
+        $lastCancelCheck = 0;
+        // Windows: file output tidak bisa dipotong saat proses menulis; hentikan proses bila tumbuh tak wajar.
+        $hardCap = max($maxOutputBytes * 8, 8 * 1024 * 1024);
 
         try {
             while (true) {
@@ -108,14 +115,28 @@ class ProcessRunner
                     break;
                 }
 
-                if ($isCanceled !== null && $isCanceled()) {
-                    $canceled = true;
+                $now = hrtime(true);
+
+                if ($isCanceled !== null && ($lastCancelCheck === 0 || $now - $lastCancelCheck >= self::CANCEL_POLL_NS)) {
+                    $lastCancelCheck = $now;
+                    if ($isCanceled()) {
+                        $canceled = true;
+                        break;
+                    }
+                }
+
+                if ($now >= $deadline) {
+                    $timedOut = true;
                     break;
                 }
 
-                if (hrtime(true) >= $deadline) {
-                    $timedOut = true;
-                    break;
+                if ($isWindows) {
+                    clearstatcache(false, $tmpOut);
+                    clearstatcache(false, $tmpErr);
+                    if ((int) @filesize($tmpOut) > $hardCap || (int) @filesize($tmpErr) > $hardCap) {
+                        $overflow = true;
+                        break;
+                    }
                 }
 
                 if ($streams !== []) {
@@ -132,45 +153,51 @@ class ProcessRunner
             }
 
             if (! $exited) {
-                $this->kill($proc, (int) $status['pid'], $useGroup, $isWindows);
-                // tunggu singkat sampai benar-benar mati
+                $this->kill($proc, $pid, $useGroup, $isWindows);
+                // tunggu sampai benar-benar mati (maks ~2 detik)
                 for ($i = 0; $i < 100; $i++) {
-                    $st = proc_get_status($proc);
-                    if (! $st['running']) {
+                    if (! proc_get_status($proc)['running']) {
                         break;
                     }
                     usleep(20000);
                 }
+            } elseif ($useGroup) {
+                // Proses utama selesai: pastikan sisa anggota group (mis. soffice.bin) ikut mati.
+                $this->killGroup($pid);
+            }
+
+            if ($isWindows) {
+                proc_close($proc);
+                $proc = null;
+                $out  = (string) @file_get_contents($tmpOut, false, null, 0, $maxOutputBytes);
+                $err  = (string) @file_get_contents($tmpErr, false, null, 0, $maxOutputBytes);
+            } else {
+                foreach ($streams as $s) {
+                    $guard = 0;
+                    while ($guard++ < 10000 && $this->pump($s, $streams, $bufs[$s === $pipes[1] ? 1 : 2], $maxOutputBytes)) {
+                    }
+                }
+                [$out, $err] = [$bufs[1], $bufs[2]];
             }
         } finally {
-            // Jaga-jaga bila callback melempar exception: jangan tinggalkan proses.
-            if (! $exited && ! $timedOut && ! $canceled) {
-                $st = proc_get_status($proc);
-                if ($st['running']) {
-                    $this->kill($proc, (int) $st['pid'], $useGroup, $isWindows);
+            // Berlaku juga bila callback melempar exception: jangan tinggalkan proses, pipa, atau file temp.
+            if (is_resource($proc)) {
+                if (proc_get_status($proc)['running']) {
+                    $this->kill($proc, $pid, $useGroup, $isWindows);
                 }
+                foreach ([1, 2] as $i) {
+                    if (isset($pipes[$i]) && is_resource($pipes[$i])) {
+                        fclose($pipes[$i]);
+                    }
+                }
+                proc_close($proc);
             }
+            self::cleanup($tmpOut, $tmpErr);
         }
 
-        // Drain sisa output
-        if ($isWindows) {
-            proc_close($proc);
-            $out = (string) @file_get_contents($tmpOut, false, null, 0, $maxOutputBytes);
-            $err = (string) @file_get_contents($tmpErr, false, null, 0, $maxOutputBytes);
-            self::cleanup($tmpOut, $tmpErr);
-        } else {
-            foreach ($streams as $s) {
-                $guard = 0;
-                while ($guard++ < 10000 && $this->pump($s, $streams, $bufs[$s === $pipes[1] ? 1 : 2], $maxOutputBytes)) {
-                }
-            }
-            foreach ([1, 2] as $i) {
-                if (is_resource($pipes[$i])) {
-                    fclose($pipes[$i]);
-                }
-            }
-            proc_close($proc);
-            [$out, $err] = [$bufs[1], $bufs[2]];
+        if ($overflow) {
+            $exitCode = -1;
+            $err      = trim($err . ' [output melebihi batas, proses dihentikan]');
         }
 
         return new ProcessResult(
@@ -182,7 +209,6 @@ class ProcessRunner
             (int) ((hrtime(true) - $start) / 1_000_000),
         );
     }
-
     /** Prefiks "./" pada argumen relatif berawalan "-" agar tidak dibaca sebagai opsi. */
     public static function safeArg(string $path): string
     {
@@ -246,30 +272,41 @@ class ProcessRunner
                 }
                 proc_close($tk);
             }
-        } elseif ($useGroup && $pid > 0) {
-            // setsid => pid == pgid; kill seluruh group dengan SIGKILL
-            if (function_exists('posix_kill')) {
-                @posix_kill(-$pid, 9);
-            } else {
-                $k = @proc_open(
-                    ['kill', '-KILL', '--', '-' . $pid],
-                    [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-                    $p,
-                    null,
-                    null,
-                    ['bypass_shell' => true],
-                );
-                if (is_resource($k)) {
-                    foreach ($p as $h) {
-                        fclose($h);
-                    }
-                    proc_close($k);
-                }
-            }
+        } elseif ($useGroup) {
+            $this->killGroup($pid);
         }
 
         // Cadangan: matikan proses utama langsung.
         @proc_terminate($proc, 9);
+    }
+
+    /** setsid => pid == pgid; SIGKILL seluruh group. Aman dipanggil bila group sudah kosong. */
+    private function killGroup(int $pid): void
+    {
+        if ($pid <= 1) {
+            return;
+        }
+
+        if (function_exists('posix_kill')) {
+            @posix_kill(-$pid, 9);
+
+            return;
+        }
+
+        $k = @proc_open(
+            ['kill', '-KILL', '--', '-' . $pid],
+            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $p,
+            null,
+            null,
+            ['bypass_shell' => true],
+        );
+        if (is_resource($k)) {
+            foreach ($p as $h) {
+                fclose($h);
+            }
+            proc_close($k);
+        }
     }
 
     private static function findSetsid(): ?string

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Engines;
 
+use App\Domain\Core\ConversionCanceled;
 use App\Domain\Core\ConversionEdge;
 use App\Domain\Core\ConversionStep;
 use App\Domain\Core\Converter;
@@ -115,7 +116,7 @@ final class LibreOfficeConverter implements Converter
                 $this->buildCommand($step, $inputCopy),
                 $step->workDir,
                 $this->env->timeout(self::ENGINE_KEY),
-                null,
+                $step->isCanceled,
                 1048576,
                 ['HOME' => $profileDir],
             );
@@ -123,7 +124,12 @@ final class LibreOfficeConverter implements Converter
             @unlink($inputCopy);
         }
 
+        if ($result->canceled) {
+            $this->discardOutputs($step->outputDir, $base);
+            throw new ConversionCanceled();
+        }
         if ($result->timedOut) {
+            $this->discardOutputs($step->outputDir, $base);
             throw new RuntimeException('LibreOffice melewati batas waktu.');
         }
         if ($result->exitCode !== 0) {
@@ -197,6 +203,16 @@ XML;
 
         if (@file_put_contents($dir . DIRECTORY_SEPARATOR . 'registrymodifications.xcu', $xcu) === false) {
             throw new RuntimeException('Gagal menulis konfigurasi profil LibreOffice.');
+        }
+    }
+
+    /** Hapus file parsial <base>.* di folder output (nama dasar acak, hanya milik langkah ini). */
+    private function discardOutputs(string $outputDir, string $base): void
+    {
+        foreach (glob(rtrim($outputDir, '/\\') . DIRECTORY_SEPARATOR . $base . '.*') ?: [] as $f) {
+            if (is_file($f)) {
+                @unlink($f);
+            }
         }
     }
 

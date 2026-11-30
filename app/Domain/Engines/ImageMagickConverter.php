@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Engines;
 
+use App\Domain\Core\ConversionCanceled;
 use App\Domain\Core\ConversionEdge;
 use App\Domain\Core\ConversionStep;
 use App\Domain\Core\Converter;
@@ -163,6 +164,7 @@ final class ImageMagickConverter implements Converter
             $outDir,
             $step->workDir,
             $step->options,
+            $step->isCanceled,
         );
 
         $cmd    = $this->buildCommand($safeStep, $output);
@@ -172,8 +174,12 @@ final class ImageMagickConverter implements Converter
             $envVar['MAGICK_TEMPORARY_PATH'] = $work;
         }
 
-        $res = $this->runner->run($cmd, null, max(1, $this->env->timeout(self::ENGINE_KEY)) + 5, null, 1048576, $envVar);
+        $res = $this->runner->run($cmd, null, max(1, $this->env->timeout(self::ENGINE_KEY)) + 5, $step->isCanceled, 1048576, $envVar);
 
+        if ($res->canceled) {
+            $this->discard($output);
+            throw new ConversionCanceled();
+        }
         if ($res->timedOut) {
             $this->discard($output);
             throw new RuntimeException('ImageMagick melewati batas waktu.');

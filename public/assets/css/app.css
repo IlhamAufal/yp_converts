@@ -20,7 +20,7 @@ a { color: var(--yp-red-600); }
 img { max-width: 100%; }
 :focus { outline: none; }
 :focus-visible { outline: 3px solid var(--yp-text-primary); outline-offset: 2px; box-shadow: 0 0 0 5px #fff; border-radius: 8px; }
-[tabindex="-1"]:focus { outline: none; }
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
 
 .mono { font-family: var(--yp-font-mono); }
 .skip-link {
@@ -192,7 +192,7 @@ img { max-width: 100%; }
 /* ---------- Ruang kerja ---------- */
 .view-workspace {
   display: grid; grid-template-columns: minmax(0, 7fr) minmax(300px, 3fr); grid-template-rows: auto 1fr;
-  height: calc(100vh - var(--yp-topbar-h)); overflow: hidden;
+  height: calc(100vh - var(--yp-topbar-h) - var(--banner-h, 0px)); overflow: hidden;
 }
 .ws-split { display: contents; }
 .ws-bar { grid-column: 1; grid-row: 1; display: flex; align-items: center; gap: 12px; padding: 12px 20px; flex-wrap: wrap; }

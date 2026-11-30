@@ -15,6 +15,7 @@ final readonly class ConversionStep
      * @param string               $outputDir   Jalur absolut folder tempat hasil ditulis.
      * @param string               $workDir     Jalur absolut folder kerja sementara milik job.
      * @param array<string, mixed> $options     Opsi tambahan (mis. kualitas, urutan merge).
+     * @param (\Closure(): bool)|null $isCanceled Dicek converter saat menjalankan proses; true = hentikan.
      */
     public function __construct(
         public string $converterId,
@@ -24,6 +25,7 @@ final readonly class ConversionStep
         public string $outputDir,
         public string $workDir,
         public array $options = [],
+        public ?\Closure $isCanceled = null,
     ) {
     }
 }

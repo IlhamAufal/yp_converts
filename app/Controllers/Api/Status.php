@@ -4,6 +4,7 @@ namespace App\Controllers\Api;
 
 use App\Libraries\PublicText;
 use CodeIgniter\HTTP\ResponseInterface;
+use Config\Services;
 
 class Status extends BaseApiController
 {
@@ -15,7 +16,7 @@ class Status extends BaseApiController
         return $this->guard(function (): ResponseInterface {
             $engines = [];
             $ready   = false;
-            foreach (service('converters') as $converter) {
+            foreach (Services::converters() as $converter) {
                 $st    = $converter->status();
                 $ready = $ready || $st->available;
 

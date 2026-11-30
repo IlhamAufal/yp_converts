@@ -46,6 +46,7 @@ abstract class BaseApiController extends BaseController
     {
         return $this->response
             ->setStatusCode($status)
+            ->removeHeader('Cache-Control')
             ->setHeader('Cache-Control', 'no-store')
             ->setJSON($data);
     }

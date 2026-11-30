@@ -52,6 +52,7 @@
 
   function parseDate(value) {
     if (!value) { return NaN; }
+    if (typeof value === 'number' || /^\d{9,}$/.test(String(value))) { return Number(value) * 1000; }
     var s = String(value);
     if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s)) { s = s.replace(' ', 'T'); }
     return Date.parse(s);
@@ -154,11 +155,18 @@
     bannerLines.slice(0, 20).forEach(function (l) { E.bannerList.appendChild(h('li', null, l)); });
     if (bannerLines.length > 20) { E.bannerList.appendChild(h('li', null, '…dan ' + (bannerLines.length - 20) + ' lainnya.')); }
     E.banner.hidden = false;
+    syncBannerHeight();
+  }
+
+  function syncBannerHeight() {
+    var h = E.banner.hidden ? 0 : E.banner.offsetHeight + 16;
+    document.documentElement.style.setProperty('--banner-h', h + 'px');
   }
 
   function clearBanner() {
     bannerLines = [];
     E.banner.hidden = true;
+    syncBannerHeight();
     clear(E.bannerList);
   }
 
@@ -401,7 +409,7 @@
       resetAll();
       showView('home', { noFocus: true });
       applyFilter(currentFilterKey);
-      if (keepBanner.length) { E.banner.hidden = false; }
+      if (keepBanner.length) { E.banner.hidden = false; syncBannerHeight(); }
       return;
     }
     if (doneFiles().length) { loadTargets(); }

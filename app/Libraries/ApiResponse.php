@@ -18,6 +18,7 @@ final class ApiResponse
 
         return $response
             ->setStatusCode($status)
+            ->removeHeader('Cache-Control')
             ->setHeader('Cache-Control', 'no-store')
             ->setJSON(['error' => ['code' => $code, 'message' => $message]]);
     }
