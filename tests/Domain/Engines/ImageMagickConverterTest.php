@@ -44,11 +44,10 @@ final class ImageMagickConverterTest extends TestCase
             $this->assertNotSame($e->from, $e->to);
             $this->assertNotSame('pdf', $e->from);
             $this->assertNotSame('pdf', $e->to);
-            $this->assertNotSame('svg', $e->to);
             $map[$e->from . '>' . $e->to] = $e->cost;
         }
 
-        $this->assertSame(7 * 6 + 6, count($edges));
+        $this->assertSame(7 * 6 + 6 + 7, count($edges));
         $this->assertSame(10, $map['png>jpg']);
         $this->assertSame(10, $map['tiff>webp']);
         $this->assertSame(15, $map['gif>png']);
@@ -57,7 +56,8 @@ final class ImageMagickConverterTest extends TestCase
         $this->assertSame(10, $map['ico>png']);
         $this->assertSame(15, $map['svg>png']);
         $this->assertArrayNotHasKey('svg>ico', $map);
-        $this->assertArrayNotHasKey('png>svg', $map);
+        $this->assertSame(12, $map['png>svg']);
+        $this->assertArrayNotHasKey('svg>svg', $map);
     }
 
     public function testBuildCommandHasNoDangerousPrefixAndHasLimits(): void

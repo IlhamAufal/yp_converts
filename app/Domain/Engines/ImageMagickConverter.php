@@ -68,6 +68,10 @@ final class ImageMagickConverter implements Converter
         foreach (self::SVG_TARGETS as $to) {
             $edges[] = new ConversionEdge('svg', $to, $this->id(), 15);
         }
+        // Raster -> SVG: raster dibungkus sebagai data URI di dalam <svg> (bukan vektorisasi).
+        foreach (self::RASTER as $from) {
+            $edges[] = new ConversionEdge($from, 'svg', $this->id(), 12);
+        }
 
         return $edges;
     }
@@ -90,10 +94,11 @@ final class ImageMagickConverter implements Converter
     public function buildCommand(ConversionStep $step, string $outputPath): array
     {
         $from = $step->from;
-        $to   = $step->to;
-        if (! isset(self::CODER[$from]) || ! $this->isSupported($from, $to)) {
-            throw new RuntimeException("Konversi {$from} -> {$to} tidak didukung ImageMagick.");
+        if (! isset(self::CODER[$from]) || ! $this->isSupported($from, $step->to)) {
+            throw new RuntimeException("Konversi {$from} -> {$step->to} tidak didukung ImageMagick.");
         }
+        // Target SVG dari raster: ImageMagick menulis PNG perantara, lalu dibungkus ke SVG.
+        $to = ($step->to === 'svg') ? 'png' : $step->to;
 
         $timeout = max(1, $this->env->timeout(self::ENGINE_KEY));
 
@@ -167,31 +172,47 @@ final class ImageMagickConverter implements Converter
             $step->isCanceled,
         );
 
-        $cmd    = $this->buildCommand($safeStep, $output);
+        $work = realpath($step->workDir);
+        $tmp  = null;
+        if ($step->to === 'svg') {
+            if ($work === false || ! is_dir($work)) {
+                throw new RuntimeException('Folder kerja tidak ditemukan.');
+            }
+            $tmp = $work . DIRECTORY_SEPARATOR . 'svgwrap_' . bin2hex(random_bytes(6)) . '.png';
+        }
+
+        $cmd    = $this->buildCommand($safeStep, $tmp ?? $output);
         $envVar = [];
-        $work   = realpath($step->workDir);
         if ($work !== false && is_dir($work)) {
             $envVar['MAGICK_TEMPORARY_PATH'] = $work;
         }
 
         $res = $this->runner->run($cmd, null, max(1, $this->env->timeout(self::ENGINE_KEY)) + 5, $step->isCanceled, 1048576, $envVar);
 
+        $made = $tmp ?? $output;
         if ($res->canceled) {
-            $this->discard($output);
+            $this->discard($made);
             throw new ConversionCanceled();
         }
         if ($res->timedOut) {
-            $this->discard($output);
+            $this->discard($made);
             throw new RuntimeException('ImageMagick melewati batas waktu.');
         }
         if ($res->exitCode !== 0) {
-            $this->discard($output);
+            $this->discard($made);
             $msg = trim(substr($res->stderr, 0, 500));
             throw new RuntimeException("ImageMagick gagal (exit code {$res->exitCode}): {$msg}");
         }
-        if (! is_file($output) || filesize($output) === 0) {
-            $this->discard($output);
+        if (! is_file($made) || filesize($made) === 0) {
+            $this->discard($made);
             throw new RuntimeException('ImageMagick selesai tetapi file output tidak ada.');
+        }
+        if ($tmp !== null) {
+            try {
+                $this->wrapPngAsSvg($tmp, $output);
+            } finally {
+                $this->discard($tmp);
+            }
         }
 
         $onProgress(100);
@@ -199,10 +220,33 @@ final class ImageMagickConverter implements Converter
         return [$output];
     }
 
+    /** Tulis SVG berisi PNG sebagai data URI base64 (raster dibungkus, bukan divektorkan). */
+    private function wrapPngAsSvg(string $png, string $svgPath): void
+    {
+        $size = @getimagesize($png);
+        $data = file_get_contents($png);
+        if ($size === false || $data === false) {
+            throw new RuntimeException('Gagal membaca gambar perantara untuk SVG.');
+        }
+        $w   = (int) $size[0];
+        $h   = (int) $size[1];
+        $svg = '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
+            . '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
+            . "width=\"{$w}\" height=\"{$h}\" viewBox=\"0 0 {$w} {$h}\">"
+            . "<image width=\"{$w}\" height=\"{$h}\" href=\"data:image/png;base64," . base64_encode($data) . '"/>'
+            . '</svg>';
+        if (file_put_contents($svgPath, $svg) === false) {
+            throw new RuntimeException('Gagal menulis file SVG.');
+        }
+    }
+
     private function isSupported(string $from, string $to): bool
     {
         if ($from === 'svg') {
             return in_array($to, self::SVG_TARGETS, true);
+        }
+        if ($to === 'svg') {
+            return in_array($from, self::RASTER, true);
         }
 
         return $from !== $to && in_array($from, self::RASTER, true) && in_array($to, self::RASTER, true);
