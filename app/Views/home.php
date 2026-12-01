@@ -16,7 +16,7 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>yp_convert - Konversi File</title>
+    <title>YuSwitch! - Konversi File</title>
     <meta name="description" content="Konversi dokumen, gambar, dan arsip langsung di browser. Tanpa akun, file otomatis terhapus dari server.">
     <meta name="csrf-token" content="<?= csrf_hash() ?>">
     <meta name="csrf-header" content="<?= csrf_header() ?>">
@@ -32,9 +32,9 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
 
 <header class="site-header" id="siteHeader">
     <div class="topbar">
-        <a class="brand" href="#" id="brandLink" aria-label="yp_convert, kembali ke beranda">
+        <a class="brand" href="#" id="brandLink" aria-label="YuSwitch, kembali ke beranda">
             <img src="<?= esc(base_url('assets/img/logo-yp.svg'), 'attr') ?>" width="36" height="36" alt="">
-            <span class="brand-text">yp_convert</span>
+            <span class="brand-text">YuSwitch</span>
         </a>
 
         <nav class="topnav" id="topNav" aria-label="Menu alat">
@@ -309,6 +309,6 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
 
 <div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
 
-<noscript><p class="noscript">yp_convert memerlukan JavaScript untuk berjalan. Aktifkan JavaScript di browser Anda.</p></noscript>
+<noscript><p class="noscript">YuSwitch memerlukan JavaScript untuk berjalan. Aktifkan JavaScript di browser Anda.</p></noscript>
 </body>
 </html>
