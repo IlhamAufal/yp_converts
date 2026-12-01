@@ -27,13 +27,15 @@ class Home extends BaseController
         $tools = [
             'office_pdf'   => $has('libreoffice'),
             'pdf_image'    => $has('ghostscript'),
+            'pdf_docx'     => $has('pdf2docx') || $has('ghostscript'),
             'image'        => $has('imagemagick') || $has('gd'),
             'merge_pdf'    => service('pdfMergeTool')->status()->available,
             'markdown_pdf' => $has('pandoc') && $has('libreoffice'),
             'archive'      => extension_loaded('zip'),
             'media'        => false, // FFmpeg belum didukung
         ];
-        $tools['document'] = $tools['office_pdf'] || $tools['pdf_image'] || $tools['merge_pdf'] || $tools['markdown_pdf'];
+        $tools['document'] = $tools['office_pdf'] || $tools['pdf_image'] || $tools['pdf_docx']
+            || $tools['merge_pdf'] || $tools['markdown_pdf'];
 
         return $tools;
     }

@@ -15,7 +15,7 @@ class Engines extends BaseConfig
     public array $engines = [];
 
     /** @var list<string> Id converter; indeks kecil = prioritas tinggi. */
-    public array $priority = ['imagemagick', 'gd', 'libreoffice', 'ghostscript', 'pandoc', 'sevenzip', 'ffmpeg'];
+    public array $priority = ['imagemagick', 'gd', 'libreoffice', 'pdf2docx', 'ghostscript', 'pandoc', 'sevenzip', 'ffmpeg'];
 
     public function __construct()
     {
@@ -79,6 +79,29 @@ class Engines extends BaseConfig
                 ),
                 'versionArgs' => ['-version'],
                 'minVersion'  => '4.0',
+                'timeout'     => 600,
+            ],
+            // Interpreter Python untuk pdf2docx (PDF -> DOCX lengkap: tabel, gambar, teks).
+            // Ketersediaan converter juga mengecek paket `pdf2docx` bisa di-import.
+            'pdf2docx' => [
+                'path' => $this->firstPath(
+                    array_filter([
+                        getenv('PDF2DOCX_PYTHON') ?: null,
+                        $local . 'python' . DIRECTORY_SEPARATOR . ($win ? 'Scripts\python.exe' : 'bin/python'),
+                        $local . 'python' . DIRECTORY_SEPARATOR . 'python' . $exe,
+                        $win ? (getenv('LOCALAPPDATA') ?: 'C:\Users\Default\AppData\Local') . '\Programs\Python\Python*\python.exe' : null,
+                        $win ? 'C:\Python*\python.exe' : null,
+                        $win ? 'C:\Program Files\Python*\python.exe' : null,
+                        $win ? (getenv('USERPROFILE') ?: 'C:\Users\Default') . '\anaconda3\python.exe' : null,
+                        $win ? (getenv('USERPROFILE') ?: 'C:\Users\Default') . '\miniconda3\python.exe' : null,
+                        $win ? 'C:\ProgramData\Anaconda3\python.exe' : null,
+                        $win ? 'C:\ProgramData\miniconda3\python.exe' : null,
+                        $win ? 'C:\Windows\py.exe' : null,
+                    ]),
+                    $win ? 'C:\Python3\python.exe' : '/usr/bin/python3',
+                ),
+                'versionArgs' => ['--version'],
+                'minVersion'  => '3.8',
                 'timeout'     => 600,
             ],
         ];

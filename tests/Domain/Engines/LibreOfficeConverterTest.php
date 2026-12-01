@@ -86,6 +86,9 @@ final class LibreOfficeConverterTest extends TestCase
         $this->assertSame(15, $keys['pptx>ppt']);
         $this->assertSame(20, $keys['rtf>html']);
         $this->assertSame(20, $keys['odt>txt']);
+        // Teks polos (file .txt atau hasil ekstraksi PDF) menjadi dokumen Office.
+        $this->assertSame(15, $keys['txt>docx']);
+        $this->assertSame(15, $keys['txt>odt']);
     }
 
     public function testBuildCommand(): void
@@ -230,6 +233,38 @@ final class LibreOfficeConverterTest extends TestCase
         $out = $c->convert($this->step('txt', 'pdf', $input), static function (int $p): void {});
         $this->assertStringStartsWith('%PDF', (string) file_get_contents($out[0]));
         $this->assertSame("Halo dunia\n", file_get_contents($input));
+    }
+
+    public function testRealTxtToDocxWhenSofficeAvailable(): void
+    {
+        $path = getenv('SOFFICE_PATH') ?: '';
+        if ($path === '') {
+            foreach (['C:\\Program Files\\LibreOffice\\program\\soffice.exe', '/usr/bin/soffice', '/usr/local/bin/soffice'] as $p) {
+                if (is_file($p)) {
+                    $path = $p;
+                    break;
+                }
+            }
+        }
+        if ($path === '' || ! is_file($path)) {
+            $this->markTestSkipped('soffice tidak tersedia.');
+        }
+
+        $input = $this->tmp . '/catatan.txt';
+        file_put_contents($input, "Halo dunia\nParagraf kedua.\n");
+        $c = $this->converter(null, $path);
+        if (! $c->status()->available) {
+            $this->markTestSkipped('soffice tidak dapat dijalankan.');
+        }
+
+        $out = $c->convert($this->step('txt', 'docx', $input), static function (int $p): void {});
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($out[0]) === true, 'hasil harus berupa DOCX (zip) valid');
+        $xml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        $this->assertStringContainsString('Halo dunia', $xml);
+        $this->assertStringContainsString('Paragraf kedua', $xml);
+        $this->assertSame("Halo dunia\nParagraf kedua.\n", file_get_contents($input));
     }
 
     public function testCanceledProcessThrowsConversionCanceledAndCleansUp(): void

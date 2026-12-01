@@ -12,6 +12,7 @@ use App\Domain\Engines\GhostscriptConverter;
 use App\Domain\Engines\PandocConverter;
 use App\Domain\Engines\ImageMagickConverter;
 use App\Domain\Engines\LibreOfficeConverter;
+use App\Domain\Engines\Pdf2DocxConverter;
 use App\Domain\Engines\PdfMergeTool;
 use App\Domain\Infrastructure\EngineEnvironment;
 use App\Domain\Infrastructure\ProcessRunner;
@@ -98,6 +99,7 @@ class Services extends BaseService
             new ImageMagickConverter($env, $runner),
             new LibreOfficeConverter($env, $runner),
             new GhostscriptConverter($env, $runner),
+            new Pdf2DocxConverter($env, $runner),
             new PandocConverter($env, $runner),
             new GdImageConverter(config(ConverterApp::class)->gdImageFallback),
         ];

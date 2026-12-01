@@ -23,10 +23,11 @@ class ConvertEngines extends BaseCommand
 
     /** Kunci engine => id converter yang memakainya. */
     private const ENGINE_CONVERTERS = [
-        'magick'  => 'imagemagick',
-        'soffice' => 'libreoffice',
-        'gs'      => 'ghostscript',
-        'pandoc'  => 'pandoc',
+        'magick'   => 'imagemagick',
+        'soffice'  => 'libreoffice',
+        'gs'       => 'ghostscript',
+        'pdf2docx' => 'pdf2docx',
+        'pandoc'   => 'pandoc',
     ];
 
     public function run(array $params)

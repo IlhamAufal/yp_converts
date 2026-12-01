@@ -18,7 +18,7 @@
     var dark = theme === 'dark';
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     var metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) { metaTheme.setAttribute('content', dark ? '#1E293B' : '#E30613'); }
+    if (metaTheme) { metaTheme.setAttribute('content', dark ? '#1E1E1E' : '#E30613'); }
     if (persist) {
       try { window.localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) { /* abaikan */ }
     }

@@ -6,6 +6,7 @@
  * @var callable $icon  didefinisikan di bawah
  */
 $iconSprite = base_url('assets/img/icons-format.svg');
+$faviconVer = is_file(FCPATH . 'favicon.ico') ? ('?v=' . filemtime(FCPATH . 'favicon.ico')) : '';
 $icon = static function (string $name, string $class = 'ic') use ($iconSprite): string {
     return '<svg class="' . esc($class, 'attr') . '" aria-hidden="true" focusable="false"><use href="'
         . esc($iconSprite, 'attr') . '#i-' . esc($name, 'attr') . '"></use></svg>';
@@ -21,7 +22,7 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
     <meta name="csrf-token" content="<?= csrf_hash() ?>">
     <meta name="csrf-header" content="<?= csrf_header() ?>">
     <meta name="theme-color" content="#E30613">
-    <link rel="icon" href="<?= esc(base_url('assets/img/logo-yp.svg'), 'attr') ?>" type="image/svg+xml">
+    <link rel="icon" href="<?= esc(base_url('favicon.ico') . $faviconVer, 'attr') ?>" type="image/x-icon">
     <link rel="stylesheet" href="<?= esc(base_url('assets/css/tokens.css'), 'attr') ?>">
     <link rel="stylesheet" href="<?= esc(base_url('assets/css/app.css'), 'attr') ?>">
     <script src="<?= esc(base_url('assets/js/api-client.js'), 'attr') ?>" defer></script>
@@ -162,6 +163,18 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
                         <span class="tool-body">
                             <span class="tool-name">PDF ke Gambar</span>
                             <span class="tool-desc">Ekstrak halaman PDF ke PNG/JPG.</span>
+                        </span>
+                    </button>
+                </li>
+                <?php endif ?>
+                <?php if ($tools['pdf_docx']): ?>
+                <li class="tool-item-secondary" data-group="document" data-tool="pdf_docx">
+                    <button type="button" class="tool-card is-secondary cat-doc" data-tool="pdf_docx" data-mode="convert" data-prefer="docx"
+                            data-accept=".pdf,application/pdf">
+                        <span class="tool-ico"><?= $icon('doc', 'ic ic-md') ?></span>
+                        <span class="tool-body">
+                            <span class="tool-name">PDF ke DOCX</span>
+                            <span class="tool-desc">Ubah PDF jadi dokumen Word — teks, tabel, dan gambar ikut terbawa.</span>
                         </span>
                     </button>
                 </li>

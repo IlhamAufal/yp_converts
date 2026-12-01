@@ -26,6 +26,8 @@ final class LibreOfficeConverter implements Converter
         ['ppt', 'pptx'], ['pptx', 'odp'], ['odp', 'pptx'],
         ['docx', 'rtf'], ['rtf', 'docx'], ['docx', 'doc'],
         ['xlsx', 'xls'], ['pptx', 'ppt'],
+        // Teks polos (file .txt atau hasil ekstraksi PDF) menjadi dokumen Office.
+        ['txt', 'docx'], ['txt', 'odt'],
     ];
 
     /**

@@ -78,8 +78,13 @@ Kriteria selesai tiap fase:
 | Arsip | ZIP, 7Z, TAR, GZ | 7-Zip / `ZipArchive` |
 | Audio dan video (v1.1) | MP4, WEBM, MP3, WAV, OGG | FFmpeg |
 
-Aksi khusus (prioritas P1, fase 4): gabung beberapa PDF dengan urutan yang bisa diatur, PDF ke gambar, dan
-kompres file ke arsip ZIP/7Z.
+Aksi khusus (prioritas P1, fase 4): gabung beberapa PDF dengan urutan yang bisa diatur, PDF ke gambar,
+PDF ke DOCX atau TXT, dan kompres file ke arsip ZIP/7Z. PDF ke DOCX diproses `pdf2docx` (paket Python)
+sehingga teks, tabel, gambar, dan tata letak halaman ikut terbawa dan hasilnya bisa diedit; tanpa Python,
+jalur cadangan `docxwrite` Ghostscript menyalin teksnya saja, dan `txtwrite` tetap menyediakan PDF ke TXT.
+Dari DOCX hasil ekstraksi, rute multi-langkah melanjutkan ke DOC/ODT/RTF lewat LibreOffice.
+`docxwrite` baru ada di Ghostscript 9.54; `txtwrite` sudah ada sejak 9.50, sehingga PDF ke TXT tetap jalan
+di versi lama.
 
 Format yang tidak terdaftar di `app/Config/Formats.php` disembunyikan dari UI. Format yang rutenya ada tetapi
 engine-nya belum terpasang tetap tampil dalam keadaan nonaktif beserta alasannya.
@@ -91,6 +96,8 @@ engine-nya belum terpasang tetap tampil dalam keadaan nonaktif beserta alasannya
 - Composer.
 - Binary engine sesuai kebutuhan. Yang belum terpasang hanya menonaktifkan format terkait:
   ImageMagick 7, LibreOffice 7, Ghostscript 9.50, Pandoc 2, 7-Zip, FFmpeg 4.
+- Opsional: Python 3.8+ dengan paket `pdf2docx` untuk PDF ke DOCX yang mempertahankan tabel dan gambar
+  (`pip install pdf2docx`). Tanpa Python, target DOCX tetap ada lewat jalur teks Ghostscript.
 
 Jalur binary, versi minimum, dan timeout per engine diatur di `app/Config/Engines.php`. Nilainya bisa ditimpa dari
 `.env`, misalnya `engines.magick.path = /opt/im/bin/magick`.
