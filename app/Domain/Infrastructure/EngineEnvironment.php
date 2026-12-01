@@ -60,6 +60,12 @@ final class EngineEnvironment
             return EngineStatus::unavailable("Binary tidak dapat dieksekusi: {$path}");
         }
 
+        // versionArgs = null: jangan jalankan binary untuk cek versi (mis. soffice.exe di Windows
+        // memunculkan dialog yang menggantung). Ketersediaan cukup dari keberadaan binary.
+        if (array_key_exists('versionArgs', $cfg) && $cfg['versionArgs'] === null) {
+            return EngineStatus::available(null);
+        }
+
         $args = array_map('strval', (array) ($cfg['versionArgs'] ?? ['--version']));
 
         try {

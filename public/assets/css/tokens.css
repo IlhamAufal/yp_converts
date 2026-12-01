@@ -1,57 +1,172 @@
-/* yp_convert — design tokens (palet Yupi, tipografi, bentuk). Tanpa dependensi jaringan. */
+/* yp_convert - design tokens (Poppins self-hosted, palet 2 core + 1 accent, mode terang & gelap). */
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/poppins-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/poppins-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/poppins-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/poppins-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../fonts/poppins-800.woff2') format('woff2');
+}
+
 :root {
-  /* Merek */
+  color-scheme: light;
+
+  /* Core 1: Merek Yupi Signature Red */
   --yp-red-500: #E30613;
   --yp-red-600: #C00510;
+  --yp-red-text: #C00510;
   --yp-red-50: #FFF1F2;
+  --yp-red-soft: rgba(227, 6, 19, 0.08);
+  --yp-red-track: #FECACA;
+
+  /* Accent: Yupi Sunny Yellow & Warm Amber */
   --yp-yellow-400: #FFD100;
   --yp-yellow-100: #FEF9C3;
+  --yp-amber-text: #B45309;
+  --yp-amber-soft: rgba(180, 83, 9, 0.09);
 
-  /* Kategori alat */
-  --yp-cat-pdf: #E30613;
-  --yp-cat-doc: #00AEEF;
-  --yp-cat-sheet: #2ECC71;
-  --yp-cat-slide: #FF7A00;
-  --yp-cat-image: #FF2E93;
-  --yp-cat-archive: #8E44AD;
+  /* Core 2: Utilitas Slate Ink */
+  --yp-ink-500: #334155;
+  --yp-ink-soft: rgba(51, 65, 85, 0.07);
 
-  /* Permukaan & teks */
-  --yp-bg-canvas: #F5F7FA;
+  /* Kategori alat (dipetakan ke 2 core + 1 accent) */
+  --yp-cat-pdf: var(--yp-red-500);
+  --yp-cat-doc: var(--yp-ink-500);
+  --yp-cat-sheet: var(--yp-ink-500);
+  --yp-cat-slide: var(--yp-amber-text);
+  --yp-cat-image: var(--yp-amber-text);
+  --yp-cat-archive: var(--yp-ink-500);
+
+  /* Permukaan & teks (WCAG AA >= 4.5:1) */
+  --yp-bg-canvas: #F8FAFC;
   --yp-bg-surface: #FFFFFF;
+  --yp-bg-disabled: #F1F5F9;
+  --yp-bg-disabled-btn: #E2E8F0;
   --yp-border: #E2E8F0;
   --yp-border-strong: #CBD5E1;
   --yp-text-primary: #1E293B;
-  --yp-text-secondary: #64748B;
-  /* Varian sedikit lebih gelap agar tetap AA (>= 4.5:1) di atas kanvas #F5F7FA */
-  --yp-text-secondary-strong: #546377;
-  --yp-text-disabled: #94A3B8;
-  --yp-bg-disabled: #F1F5F9;
+  --yp-text-secondary: #475569;
+  --yp-text-secondary-strong: #475569;
+  --yp-text-disabled: #475569;
+  --yp-on-accent: #1E293B;
+
+  /* Overlay, tooltip, peringatan & status semantik */
+  --yp-tooltip-bg: #1E293B;
+  --yp-tooltip-fg: #FFFFFF;
+  --yp-warn-bg: #FEF9C3;
+  --yp-warn-fg: #92400E;
+  --yp-warn-border: #FDE68A;
   --yp-status-success: #16A34A;
   --yp-status-success-bg: #DCFCE7;
   --yp-status-success-text: #15803D;
   --yp-status-error: #DC2626;
   --yp-status-error-bg: #FEF2F2;
   --yp-status-error-text: #B91C1C;
+  --yp-status-error-border: #FCA5A5;
   --yp-status-warn-text: #92400E;
+  --yp-scrim: rgba(15, 23, 42, 0.45);
+  --yp-focus-color: #1E293B;
 
-  /* Tipografi (fallback stack rapi saat offline) */
-  --yp-font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --yp-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace;
+  /* Tipografi */
+  --yp-font-ui: 'Poppins', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --yp-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
 
-  --yp-fs-h1: 1.75rem;
-  --yp-fs-h2: 1.25rem;
+  --yp-fs-h1: clamp(1.5rem, 1.2rem + 1.15vw, 2rem);
+  --yp-fs-h2: 1.1875rem;
   --yp-fs-title: 0.9375rem;
-  --yp-fs-body: 0.84375rem;
+  --yp-fs-body: 0.875rem;
 
-  /* Bentuk */
-  --yp-radius-card: 16px;
-  --yp-radius-ctl: 12px;
-  --yp-radius-pill: 9999px;
+  /* Bentuk (skala 3 tingkat minimalis: kontainer, kontrol, tag) */
+  --yp-radius-card: 12px;
+  --yp-radius-ctl: 8px;
+  --yp-radius-tag: 6px;
 
-  --yp-shadow-card: 0 2px 10px rgba(15, 23, 42, 0.04);
-  --yp-shadow-hover: 0 12px 24px -6px rgba(227, 6, 19, 0.12);
-  --yp-shadow-pop: 0 16px 40px -8px rgba(15, 23, 42, 0.25);
+  /* Elevasi: hanya lapisan overlay yang melayang di atas halaman */
+  --yp-shadow-pop: 0 16px 40px -8px rgba(15, 23, 42, 0.2);
 
-  --yp-topbar-h: 64px;
-  --yp-focus: 0 0 0 3px #FFFFFF, 0 0 0 5px #1E293B;
+  --yp-topbar-h: 60px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --yp-red-500: #E30613;
+  --yp-red-600: #C00510;
+  --yp-red-text: #FF6B74;
+  --yp-red-50: #3B1219;
+  --yp-red-soft: rgba(255, 107, 116, 0.14);
+  --yp-red-track: #7F1D1D;
+
+  --yp-yellow-400: #FFD100;
+  --yp-yellow-100: #332709;
+  --yp-amber-text: #FBBF24;
+  --yp-amber-soft: rgba(251, 191, 36, 0.14);
+
+  --yp-ink-500: #CBD5E1;
+  --yp-ink-soft: rgba(203, 213, 225, 0.12);
+
+  --yp-cat-pdf: var(--yp-red-text);
+  --yp-cat-doc: var(--yp-ink-500);
+  --yp-cat-sheet: var(--yp-ink-500);
+  --yp-cat-slide: var(--yp-amber-text);
+  --yp-cat-image: var(--yp-amber-text);
+  --yp-cat-archive: var(--yp-ink-500);
+
+  --yp-bg-canvas: #0F172A;
+  --yp-bg-surface: #1E293B;
+  --yp-bg-disabled: #273449;
+  --yp-bg-disabled-btn: #273449;
+  --yp-border: #334155;
+  --yp-border-strong: #475569;
+  --yp-text-primary: #F1F5F9;
+  --yp-text-secondary: #CBD5E1;
+  --yp-text-secondary-strong: #CBD5E1;
+  --yp-text-disabled: #94A3B8;
+  --yp-on-accent: #1E293B;
+
+  --yp-tooltip-bg: #F1F5F9;
+  --yp-tooltip-fg: #0F172A;
+  --yp-warn-bg: #332709;
+  --yp-warn-fg: #FDE68A;
+  --yp-warn-border: #854D0E;
+  --yp-status-success: #22C55E;
+  --yp-status-success-bg: #0F2E1B;
+  --yp-status-success-text: #86EFAC;
+  --yp-status-error: #F87171;
+  --yp-status-error-bg: #3B1219;
+  --yp-status-error-text: #FCA5A5;
+  --yp-status-error-border: #991B1B;
+  --yp-status-warn-text: #FDE68A;
+  --yp-scrim: rgba(2, 6, 23, 0.72);
+  --yp-focus-color: #F8FAFC;
+
+  --yp-shadow-pop: 0 18px 42px -8px rgba(0, 0, 0, 0.55);
 }

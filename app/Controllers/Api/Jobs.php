@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Api;
 
+use App\Domain\Engines\ArchiveTool;
 use App\Libraries\JobPresenter;
 use App\Libraries\PublicText;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -10,8 +11,6 @@ use ZipArchive;
 
 class Jobs extends BaseApiController
 {
-    private const NOT_YET = ['merge_pdf', 'archive'];
-
     /** POST /api/jobs */
     public function create(): ResponseInterface
     {
@@ -27,11 +26,11 @@ class Jobs extends BaseApiController
             }
 
             $action = $body['action'] ?? null;
-            if (! is_string($action) || ! in_array($action, ['convert', ...self::NOT_YET], true)) {
+            if (! is_string($action) || ! in_array($action, ['convert', 'merge_pdf', 'archive'], true)) {
                 $this->fail('invalid_action', 'Aksi tidak dikenal.', 400);
             }
-            if (in_array($action, self::NOT_YET, true)) {
-                $this->fail('action_not_supported', 'Aksi ini belum tersedia (segera hadir).', 422);
+            if ($action !== 'convert') {
+                return $this->createGroupJob($job, $action, $body);
             }
 
             $target = $body['target_format'] ?? null;
@@ -80,6 +79,94 @@ class Jobs extends BaseApiController
 
             return $this->json(['job' => JobPresenter::summary($this->queue()->getJob($job['id']) ?? $job)], 202);
         });
+    }
+
+    /**
+     * merge_pdf / archive: semua file job menjadi satu file. Tanpa rute RoutePlanner, jadi tanpa job_steps.
+     *
+     * @param array<string,mixed> $job
+     * @param array<string,mixed> $body
+     */
+    private function createGroupJob(array $job, string $action, array $body): ResponseInterface
+    {
+        $rawOptions = $body['options'] ?? [];
+        $order      = null;
+        $target     = $body['target_format'] ?? null;
+
+        if ($action === 'merge_pdf') {
+            if (is_array($rawOptions) && array_key_exists('order', $rawOptions)) {
+                $order = $this->mergeOrder($rawOptions['order'], $job['files']);
+                unset($rawOptions['order']);
+            }
+            $target = is_string($target) ? strtolower($target) : null;
+            if ($target !== 'pdf') {
+                $this->fail('invalid_target', 'Format tujuan penggabungan harus pdf.', 400);
+            }
+            if (count($job['files']) < 2) {
+                $this->fail('merge_needs_two', 'Pilih minimal 2 file PDF untuk digabung.', 422);
+            }
+            foreach ($job['files'] as $f) {
+                if (strtolower((string) $f['source_format']) !== 'pdf') {
+                    $this->fail('merge_not_pdf', sprintf('File "%s" bukan PDF. Penggabungan hanya untuk PDF.', $f['original_name']), 422);
+                }
+            }
+            $status = service('pdfMergeTool')->status();
+        } else {
+            $target = is_string($target) ? strtolower($target) : null;
+            if ($target === null || $target === '') {
+                $this->fail('invalid_target', 'Format arsip wajib diisi.', 400);
+            }
+            if (! in_array($target, ArchiveTool::FORMATS, true)) {
+                $this->fail('unsupported_target', 'Format arsip tidak didukung.', 422);
+            }
+            $status = service('archiveTool')->status($target);
+        }
+
+        if (! $status->available) {
+            $this->fail('engine_unavailable', 'Fitur ini belum tersedia di server: ' . PublicText::scrub($status->reason), 422);
+        }
+
+        $options = $this->options($rawOptions);
+        if ($order !== null) {
+            $options['order'] = $order;
+        }
+
+        try {
+            $this->queue()->enqueue($job['id'], $action, $target, $options, []);
+        } catch (RuntimeException) { // balapan: job berpindah state
+            $this->fail('job_not_draft', 'Job ini sudah dijalankan.', 422);
+        }
+
+        return $this->json(['job' => JobPresenter::summary($this->queue()->getJob($job['id']) ?? $job)], 202);
+    }
+
+    /**
+     * options.order: daftar fileId yang harus permutasi lengkap dari file job.
+     *
+     * @param list<array<string,mixed>> $files
+     *
+     * @return list<string>
+     */
+    private function mergeOrder(mixed $order, array $files): array
+    {
+        $ids = array_map(static fn (array $f): string => (string) $f['id'], $files);
+        if (! is_array($order) || ! array_is_list($order) || count($order) !== count($ids)) {
+            $this->fail('invalid_order', 'Urutan file harus memuat semua file job tepat satu kali.', 422);
+        }
+        foreach ($order as $id) {
+            if (! is_string($id) || ! $this->isUlid($id)) {
+                $this->fail('invalid_order', 'Urutan file harus memuat semua file job tepat satu kali.', 422);
+            }
+        }
+        $a = $order;
+        $b = $ids;
+        sort($a);
+        sort($b);
+        if ($a !== $b) {
+            $this->fail('invalid_order', 'Urutan file harus memuat semua file job tepat satu kali.', 422);
+        }
+
+        return $order;
     }
 
     /** GET /api/jobs/{id} */

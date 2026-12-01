@@ -1,10 +1,36 @@
 /*
- * workspace.js — state UI yp_convert: unggah, TargetSelector, polling progres, unduh, riwayat sesi.
+ * workspace.js - state UI yp_convert: unggah, TargetSelector, polling progres, unduh, riwayat sesi, tema.
  * Vanilla JS (IIFE), tanpa build step. Semua data server dirender lewat textContent / createElement
  * (tidak pernah innerHTML) agar aman dari XSS.
  */
 (function () {
   'use strict';
+
+  var THEME_KEY = 'yp_theme';
+  function detectTheme() {
+    try {
+      var saved = window.localStorage.getItem(THEME_KEY);
+      if (saved === 'dark' || saved === 'light') { return saved; }
+    } catch (e) { /* abaikan */ }
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  function applyTheme(theme, persist) {
+    var dark = theme === 'dark';
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) { metaTheme.setAttribute('content', dark ? '#1E293B' : '#E30613'); }
+    if (persist) {
+      try { window.localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) { /* abaikan */ }
+    }
+    var btn = document.getElementById('themeToggle');
+    if (btn) {
+      btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+      btn.setAttribute('aria-label', dark ? 'Aktifkan mode terang' : 'Aktifkan mode gelap');
+      var lbl = btn.querySelector('.theme-label');
+      if (lbl) { lbl.textContent = dark ? 'Mode Terang' : 'Mode Gelap'; }
+    }
+  }
+  applyTheme(detectTheme(), false);
 
   var api = window.YPApi;
   var MAX_PARALLEL_UPLOADS = 2;
@@ -34,6 +60,12 @@
   }
 
   function clear(node) { while (node.firstChild) { node.removeChild(node.firstChild); } }
+
+  function closeAllTooltips() {
+    Array.prototype.forEach.call(document.querySelectorAll('.status-wrap.is-open, .has-tip.is-open'), function (n) {
+      n.classList.remove('is-open');
+    });
+  }
 
   function formatBytes(n) {
     n = Number(n) || 0;
@@ -127,7 +159,7 @@
       'wsBack', 'wsCount', 'wsNote', 'wsCanvas', 'fileGrid', 'fab', 'fabBadge', 'wsSide',
       'modeSwitch', 'modeReason', 'targetPanel', 'targetSelector', 'actionHelp', 'sideTitle', 'sideError', 'startBtn', 'startBtnText',
       'pgCard', 'pgIcon', 'pgSub', 'pgBar', 'pgFill', 'pgNum', 'pgNet', 'pgLive', 'pgFiles', 'dlAll', 'dlList', 'ttlNote', 'ttlText', 'cancelBtn', 'againBtn',
-      'enginePill', 'enginePillText', 'engineTipTitle', 'engineTipList',
+      'enginePill', 'enginePillText', 'engineTipTitle', 'engineTipList', 'themeToggle',
       'historyBtn', 'historyDrawer', 'drawerClose', 'drawerBody', 'scrim', 'siteHeader', 'main'
     ].forEach(function (id) { E[id] = $(id); });
     E.main = $('main');
@@ -171,7 +203,7 @@
   }
 
   /* ------------------------------------------------------------------ tampilan */
-  var VIEW_TITLE = { home: 'yp_convert — Konversi File', workspace: 'Ruang Kerja — yp_convert', progress: 'Progres — yp_convert' };
+  var VIEW_TITLE = { home: 'yp_convert - Konversi File', workspace: 'Ruang Kerja - yp_convert', progress: 'Progres - yp_convert' };
 
   function showView(name, opts) {
     opts = opts || {};
@@ -487,7 +519,7 @@
     bar.setAttribute('data-role', 'bar');
     card.appendChild(bar);
 
-    // Reorder (mode Gabung PDF) — seret & lepas.
+    // Reorder (mode Gabung PDF): seret & lepas.
     card.addEventListener('dragstart', function (ev) {
       if (S.mode !== 'merge_pdf') { ev.preventDefault(); return; }
       dragKey = entry.key;
@@ -737,9 +769,11 @@
       (res.actions || []).forEach(function (a) { knownActions[a.action] = { available: !!a.available, reason: a.reason || '' }; });
       refreshToolFlags();
       var info = actionInfo(S.mode);
+      // Aksi yang engine-nya tidak terpasang tidak dikirim server: kembali ke mode konversi.
+      if (!info) { info = { available: false, reason: 'alat ini tidak tersedia di server ini.' }; }
       var fellBack = false;
       if (info && info.available === false) {
-        E.modeReason.textContent = 'Segera hadir: ' + (info.reason || 'alat ini belum tersedia di server.');
+        E.modeReason.textContent = 'Tidak tersedia: ' + (info.reason || 'alat ini tidak tersedia di server ini.');
         E.modeReason.hidden = false;
         S.mode = 'convert';
         fellBack = true;
@@ -783,7 +817,7 @@
     }
     var targets = S.targets || [];
     if (!targets.length) {
-      root.appendChild(h('p', 'tg-empty', 'Tidak ada format tujuan yang cocok untuk kombinasi file ini. Coba hapus sebagian file atau unggah jenis file yang sama.'));
+      root.appendChild(h('p', 'tg-empty', 'Tidak ada format tujuan untuk file ini. Engine yang dibutuhkan mungkin belum terpasang, atau kombinasi file tidak cocok.'));
       return;
     }
 
@@ -830,6 +864,12 @@
           info.setAttribute('aria-label', fmt.toUpperCase() + ' tidak tersedia: ' + (t.reason || 'alasan tidak diketahui'));
           info.setAttribute('aria-describedby', tipId);
           info.appendChild(icon('info'));
+          info.addEventListener('click', function (ev) {
+            ev.stopPropagation();
+            var opening = !wrap.classList.contains('is-open');
+            closeAllTooltips();
+            if (opening) { wrap.classList.add('is-open'); }
+          });
           var tip = h('div', 'tooltip', t.reason || 'Tidak tersedia.');
           tip.id = tipId;
           tip.setAttribute('role', 'tooltip');
@@ -1140,19 +1180,21 @@
   function loadStatus() {
     api.get('status').then(function (res) {
       var engines = res.engines || [];
-      var anyOk = engines.some(function (e) { return e.available; });
+      var okCount = engines.filter(function (e) { return e.available; }).length;
+      var allOk = engines.length > 0 && okCount === engines.length;
       var pill = E.enginePill;
-      pill.className = 'status-pill ' + (res.ready ? 'is-ready' : (anyOk ? 'is-warn' : 'is-bad'));
-      var text = res.ready ? 'Engine Siap' : 'Engine Belum Siap';
+      pill.className = 'status-pill ' + (allOk ? 'is-ready' : (okCount > 0 ? 'is-warn' : 'is-bad'));
+      var text = allOk ? 'Engine Siap' : (okCount > 0 ? okCount + ' dari ' + engines.length + ' Engine' : 'Engine Belum Siap');
       E.enginePillText.textContent = text;
       pill.setAttribute('aria-label', 'Status engine: ' + text + '. Fokus untuk melihat rincian.');
-      E.engineTipTitle.textContent = res.ready ? 'Semua engine tersedia.' : 'Sebagian engine belum tersedia:';
+      E.engineTipTitle.textContent = allOk
+        ? 'Semua engine tersedia.'
+        : (okCount > 0 ? 'Sebagian engine belum terpasang. Fitur yang butuh engine itu disembunyikan.' : 'Belum ada engine yang terpasang.');
       clear(E.engineTipList);
       engines.forEach(function (e) {
         var line = (e.converter || e.key) + ': ';
         if (e.available) { line += 'tersedia' + (e.version ? ' (' + e.version + ')' : ''); }
-        else { line += 'tidak tersedia' + (e.reason ? ' — ' + e.reason : ''); }
-        if (!res.ready && e.available) { return; }
+        else { line += 'tidak tersedia' + (e.reason ? ' (' + e.reason + ')' : ''); }
         E.engineTipList.appendChild(h('li', null, line));
       });
     }, function (err) {
@@ -1275,14 +1317,26 @@
 
     E.bannerClose.addEventListener('click', clearBanner);
 
-    // Dropzone
+    if (E.themeToggle) {
+      applyTheme(detectTheme(), false);
+      E.themeToggle.addEventListener('click', function () {
+        var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(next, true);
+      });
+    }
+
+    if (E.enginePill) {
+      E.enginePill.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var wrap = E.enginePill.parentNode;
+        var opening = !wrap.classList.contains('is-open');
+        closeAllTooltips();
+        if (opening) { wrap.classList.add('is-open'); }
+      });
+    }
+
+    // Dropzone (tombol native menangani Enter & Space secara bawaan)
     E.dropzone.addEventListener('click', function () { pendingMode = 'convert'; pendingPrefer = null; openPicker(''); });
-    E.dropzone.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
-        ev.preventDefault();
-        pendingMode = 'convert'; pendingPrefer = null; openPicker('');
-      }
-    });
     wireDropTarget(E.dropzone, function () { return { mode: 'convert' }; });
     wireDropTarget(E.wsCanvas, function () { return { mode: S.mode }; });
 
@@ -1365,8 +1419,12 @@
     E.historyBtn.addEventListener('click', openDrawer);
     E.drawerClose.addEventListener('click', closeDrawer);
     E.scrim.addEventListener('click', closeDrawer);
+    document.addEventListener('click', closeAllTooltips);
     document.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Escape' && !E.historyDrawer.hidden) { closeDrawer(); }
+      if (ev.key === 'Escape') {
+        closeAllTooltips();
+        if (!E.historyDrawer.hidden) { closeDrawer(); }
+      }
     });
 
     updateModeUi();

@@ -71,7 +71,13 @@ class ProcessRunner
         $tmpOut = $tmpErr = null;
         if ($isWindows) {
             $tmpOut = self::tempFile();
-            $tmpErr = self::tempFile();
+            try {
+                $tmpErr = self::tempFile();
+            } catch (RuntimeException $e) {
+                self::cleanup($tmpOut);
+
+                throw $e;
+            }
             $spec   = [0 => ['pipe', 'r'], 1 => ['file', $tmpOut, 'w'], 2 => ['file', $tmpErr, 'w']];
         } else {
             $spec = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
@@ -333,8 +339,12 @@ class ProcessRunner
     private static function cleanup(?string ...$files): void
     {
         foreach ($files as $f) {
-            if ($f !== null && is_file($f)) {
-                @unlink($f);
+            // Windows: handle bisa masih dipegang proses yang baru dimatikan; coba ulang sebentar.
+            for ($i = 0; $i < 20 && $f !== null && is_file($f); $i++) {
+                if (@unlink($f)) {
+                    break;
+                }
+                usleep(50000);
             }
         }
     }

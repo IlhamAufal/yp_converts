@@ -9,7 +9,7 @@ use Config\Services;
 class Status extends BaseApiController
 {
     /** Kunci engine di Config\Engines untuk tiap id converter. */
-    private const ENGINE_KEYS = ['imagemagick' => 'magick', 'libreoffice' => 'soffice'];
+    private const ENGINE_KEYS = ['imagemagick' => 'magick', 'libreoffice' => 'soffice', 'ghostscript' => 'gs'];
 
     public function index(): ResponseInterface
     {

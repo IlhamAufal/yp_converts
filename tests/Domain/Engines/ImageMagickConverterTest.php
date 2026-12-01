@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Domain\Engines;
 
+use App\Domain\Core\ConversionCanceled;
 use App\Domain\Core\ConversionStep;
 use App\Domain\Engines\ImageMagickConverter;
 use App\Domain\Infrastructure\EngineEnvironment;
+use App\Domain\Infrastructure\ProcessResult;
 use App\Domain\Infrastructure\ProcessRunner;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -208,6 +210,55 @@ final class ImageMagickConverterTest extends TestCase
                 @rmdir($d);
             }
             @rmdir($base);
+        }
+    }
+
+    public function testCanceledProcessThrowsConversionCanceledAndRemovesPartialOutput(): void
+    {
+        $dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'imc_' . bin2hex(random_bytes(4));
+        mkdir($dir . '/in', 0775, true);
+        mkdir($dir . '/out', 0775, true);
+        mkdir($dir . '/work', 0775, true);
+        file_put_contents($dir . '/in/a.png', 'ORIGINAL');
+
+        $runner = new class () extends ProcessRunner {
+            public mixed $received = null;
+
+            public function run(
+                array $command,
+                ?string $cwd = null,
+                int $timeoutSeconds = 60,
+                ?callable $isCanceled = null,
+                int $maxOutputBytes = 1048576,
+                array $env = [],
+            ): ProcessResult {
+                $this->received = $isCanceled;
+                $out            = substr((string) end($command), strlen('jpg:'));
+                file_put_contents($out, 'partial');
+
+                return new ProcessResult(137, '', '', false, true, 5);
+            }
+        };
+        $env       = new EngineEnvironment(['magick' => ['path' => '/x/magick', 'timeout' => 30]], $runner);
+        $converter = new ImageMagickConverter($env, $runner);
+        $flag      = static fn (): bool => true;
+        $step      = new ConversionStep('imagemagick', 'png', 'jpg', $dir . '/in/a.png', $dir . '/out', $dir . '/work', [], $flag);
+
+        try {
+            $converter->convert($step, static function (int $p): void {});
+            $this->fail('Harus melempar ConversionCanceled.');
+        } catch (ConversionCanceled) {
+            $this->assertSame($flag, $runner->received);
+            $this->assertSame([], glob($dir . '/out/*') ?: []);
+            $this->assertSame('ORIGINAL', file_get_contents($dir . '/in/a.png'));
+        } finally {
+            foreach (glob($dir . '/*/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            foreach (['in', 'out', 'work'] as $d) {
+                @rmdir($dir . '/' . $d);
+            }
+            @rmdir($dir);
         }
     }
 }

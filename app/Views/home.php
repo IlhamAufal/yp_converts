@@ -1,6 +1,6 @@
 <?php
 /**
- * yp_convert — halaman tunggal (SPA tanpa build step).
+ * yp_convert - halaman tunggal (SPA tanpa build step).
  * Dirender oleh Home::index. Tiga tampilan: Beranda, Ruang Kerja, Progres/Unduh.
  *
  * @var callable $icon  didefinisikan di bawah
@@ -12,11 +12,11 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
 };
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>yp_convert — Konversi File</title>
+    <title>yp_convert - Konversi File</title>
     <meta name="description" content="Konversi dokumen, gambar, dan arsip langsung di browser. Tanpa akun, file otomatis terhapus dari server.">
     <meta name="csrf-token" content="<?= csrf_hash() ?>">
     <meta name="csrf-header" content="<?= csrf_header() ?>">
@@ -32,18 +32,25 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
 
 <header class="site-header" id="siteHeader">
     <div class="topbar">
-        <a class="brand" href="#" id="brandLink" aria-label="yp_convert — kembali ke beranda">
+        <a class="brand" href="#" id="brandLink" aria-label="yp_convert, kembali ke beranda">
             <img src="<?= esc(base_url('assets/img/logo-yp.svg'), 'attr') ?>" width="36" height="36" alt="">
             <span class="brand-text">yp_convert</span>
-            <span class="brand-label">Konversi File</span>
         </a>
 
         <nav class="topnav" id="topNav" aria-label="Menu alat">
             <button type="button" class="topnav-btn" data-nav="all" aria-current="page">Semua Alat</button>
+            <?php if ($tools['document']): ?>
             <button type="button" class="topnav-btn" data-nav="document">Konversi Dokumen</button>
+            <?php endif ?>
+            <?php if ($tools['image']): ?>
             <button type="button" class="topnav-btn" data-nav="image">Konversi Gambar</button>
+            <?php endif ?>
+            <?php if ($tools['merge_pdf']): ?>
             <button type="button" class="topnav-btn" data-nav="merge_pdf">Gabung PDF</button>
+            <?php endif ?>
+            <?php if ($tools['archive']): ?>
             <button type="button" class="topnav-btn" data-nav="archive">Buat Arsip ZIP</button>
+            <?php endif ?>
         </nav>
 
         <div class="topbar-right">
@@ -57,8 +64,12 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
                     <ul id="engineTipList"></ul>
                 </div>
             </div>
+            <button type="button" class="icon-btn theme-toggle" id="themeToggle" aria-pressed="false" aria-label="Aktifkan mode gelap" title="Ganti tema terang/gelap">
+                <?= $icon('moon', 'ic theme-ic-dark') ?>
+                <?= $icon('sun', 'ic theme-ic-light') ?>
+            </button>
             <button type="button" class="btn btn-ghost" id="historyBtn" aria-haspopup="dialog" aria-controls="historyDrawer">
-                <?= $icon('history') ?><span>Riwayat Sesi</span>
+                <?= $icon('history') ?><span>Riwayat</span>
             </button>
         </div>
     </div>
@@ -78,86 +89,132 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
     <!-- ============ TAMPILAN 1: BERANDA ============ -->
     <section class="view view-home" id="viewHome" data-view="home" aria-labelledby="homeTitle">
         <div class="hero">
-            <h1 id="homeTitle" tabindex="-1">Konversi File Jadi Mudah, Cepat &amp; Aman</h1>
-            <p class="lead">Seret file ke bawah atau pilih alat konversi sesuai kebutuhanmu. Tanpa akun, tanpa pendaftaran.</p>
-
-            <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-describedby="dropHint">
-                <span class="dz-icon"><?= $icon('upload', 'ic ic-lg') ?></span>
-                <span class="btn btn-primary btn-lg dz-btn" aria-hidden="true">Pilih File dari Komputer</span>
-                <span class="dz-or">atau seret dan lepaskan beberapa file sekaligus di sini</span>
-                <span class="dz-hint" id="dropHint">Maks. 100 MB per file • Otomatis terhapus dalam <span id="homeTtl">1 jam</span></span>
+            <div class="hero-copy">
+                <h1 id="homeTitle" tabindex="-1">Konversi file cepat, langsung di browser.</h1>
+                <p class="lead">Seret file ke panel unggah atau pilih alat di bawah sesuai kebutuhan.</p>
+                <ul class="hero-specs" aria-label="Ketentuan pemrosesan">
+                    <li>Maks. 100 MB/file</li>
+                    <li>Otomatis terhapus dalam <span id="homeTtl">1 jam</span></li>
+                    <li>Tanpa akun</li>
+                </ul>
             </div>
+
+            <button type="button" class="dropzone" id="dropzone" aria-describedby="dropHint">
+                <span class="dz-icon"><?= $icon('upload', 'ic ic-lg') ?></span>
+                <span class="dz-cta">Pilih File dari Komputer</span>
+                <span class="dz-or">atau seret dan lepaskan beberapa file sekaligus di sini</span>
+                <span class="dz-hint" id="dropHint">Mendukung dokumen, gambar, PDF, dan arsip</span>
+            </button>
             <input type="file" id="fileInput" multiple hidden>
         </div>
 
         <div class="tools-section">
-            <div class="tabs" role="tablist" aria-label="Filter kategori alat" id="toolTabs">
-                <button type="button" role="tab" class="tab" data-group="all" aria-selected="true">Semua</button>
-                <button type="button" role="tab" class="tab" data-group="document" aria-selected="false" tabindex="-1">Dokumen &amp; PDF</button>
-                <button type="button" role="tab" class="tab" data-group="image" aria-selected="false" tabindex="-1">Gambar</button>
-                <button type="button" role="tab" class="tab" data-group="archive" aria-selected="false" tabindex="-1">Arsip &amp; Media</button>
+            <div class="tools-head">
+                <h2 class="tools-heading">Pilih Alat Spesifik</h2>
+                <div class="tabs" role="tablist" aria-label="Filter kategori alat" id="toolTabs">
+                    <button type="button" role="tab" class="tab" data-group="all" aria-selected="true">Semua</button>
+                    <?php if ($tools['document']): ?>
+                    <button type="button" role="tab" class="tab" data-group="document" aria-selected="false" tabindex="-1">Dokumen &amp; PDF</button>
+                    <?php endif ?>
+                    <?php if ($tools['image']): ?>
+                    <button type="button" role="tab" class="tab" data-group="image" aria-selected="false" tabindex="-1">Gambar</button>
+                    <?php endif ?>
+                    <?php if ($tools['archive']): ?>
+                    <button type="button" role="tab" class="tab" data-group="archive" aria-selected="false" tabindex="-1">Arsip</button>
+                    <?php endif ?>
+                </div>
             </div>
 
             <p class="tool-notice" id="toolNotice" role="status" aria-live="polite" hidden></p>
 
             <ul class="tool-grid" id="toolGrid">
-                <li data-group="document" data-tool="office_pdf">
-                    <button type="button" class="tool-card cat-pdf" data-tool="office_pdf" data-mode="convert" data-prefer="pdf"
+                <?php if ($tools['office_pdf']): ?>
+                <li class="tool-item-primary" data-group="document" data-tool="office_pdf">
+                    <button type="button" class="tool-card is-primary cat-pdf" data-tool="office_pdf" data-mode="convert" data-prefer="pdf"
                             data-accept=".doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.html">
                         <span class="tool-ico"><?= $icon('pdf', 'ic ic-xl') ?></span>
-                        <span class="tool-name">Office ke PDF</span>
-                        <span class="tool-desc">Ubah DOCX, XLSX, PPTX jadi PDF.</span>
+                        <span class="tool-body">
+                            <span class="tool-name">Office ke PDF</span>
+                            <span class="tool-desc">Ubah dokumen Word, Excel, dan PowerPoint menjadi PDF siap cetak.</span>
+                            <span class="tool-formats">DOCX · XLSX · PPTX · ODT · RTF</span>
+                        </span>
                     </button>
                 </li>
-                <li data-group="document" data-tool="pdf_image">
-                    <button type="button" class="tool-card cat-doc" data-tool="pdf_image" data-mode="convert" data-prefer="png"
-                            data-accept=".pdf,application/pdf">
-                        <span class="tool-ico"><?= $icon('image', 'ic ic-xl') ?></span>
-                        <span class="tool-name">PDF ke Gambar</span>
-                        <span class="tool-desc">Ekstrak halaman PDF ke PNG/JPG.</span>
-                    </button>
-                </li>
-                <li data-group="image" data-tool="image">
-                    <button type="button" class="tool-card cat-image" data-tool="image" data-mode="convert"
+                <?php endif ?>
+                <?php if ($tools['image']): ?>
+                <li class="tool-item-primary" data-group="image" data-tool="image">
+                    <button type="button" class="tool-card is-primary cat-image" data-tool="image" data-mode="convert"
                             data-accept="image/*,.svg,.ico,.bmp,.tif,.tiff,.webp">
                         <span class="tool-ico"><?= $icon('image', 'ic ic-xl') ?></span>
-                        <span class="tool-name">Konversi Gambar</span>
-                        <span class="tool-desc">Ubah JPG, PNG, WEBP, SVG, ICO.</span>
+                        <span class="tool-body">
+                            <span class="tool-name">Konversi Gambar</span>
+                            <span class="tool-desc">Ubah JPG, PNG, WEBP, SVG, dan ICO antar format dengan cepat.</span>
+                            <span class="tool-formats">JPG · PNG · WEBP · SVG · ICO</span>
+                        </span>
                     </button>
                 </li>
-                <li data-group="document" data-tool="merge_pdf">
-                    <button type="button" class="tool-card cat-pdf" data-tool="merge_pdf" data-mode="merge_pdf"
+                <?php endif ?>
+                <?php if ($tools['pdf_image']): ?>
+                <li class="tool-item-secondary" data-group="document" data-tool="pdf_image">
+                    <button type="button" class="tool-card is-secondary cat-doc" data-tool="pdf_image" data-mode="convert" data-prefer="png"
                             data-accept=".pdf,application/pdf">
-                        <span class="tool-ico"><?= $icon('merge', 'ic ic-xl') ?></span>
-                        <span class="tool-name">Gabung PDF</span>
-                        <span class="tool-desc">Satukan beberapa PDF dengan urutan pilihanmu.</span>
+                        <span class="tool-ico"><?= $icon('pdf-img', 'ic ic-md') ?></span>
+                        <span class="tool-body">
+                            <span class="tool-name">PDF ke Gambar</span>
+                            <span class="tool-desc">Ekstrak halaman PDF ke PNG/JPG.</span>
+                        </span>
+                    </button>
+                </li>
+                <?php endif ?>
+                <?php if ($tools['merge_pdf']): ?>
+                <li class="tool-item-secondary" data-group="document" data-tool="merge_pdf">
+                    <button type="button" class="tool-card is-secondary cat-pdf" data-tool="merge_pdf" data-mode="merge_pdf"
+                            data-accept=".pdf,application/pdf">
+                        <span class="tool-ico"><?= $icon('merge', 'ic ic-md') ?></span>
+                        <span class="tool-body">
+                            <span class="tool-name">Gabung PDF</span>
+                            <span class="tool-desc">Satukan beberapa PDF sesuai urutan.</span>
+                        </span>
                         <span class="tool-flag" hidden>Segera hadir</span>
                     </button>
                 </li>
-                <li data-group="document" data-tool="markdown_pdf">
-                    <button type="button" class="tool-card cat-doc" data-tool="markdown_pdf" data-mode="convert" data-prefer="pdf"
+                <?php endif ?>
+                <?php if ($tools['markdown_pdf']): ?>
+                <li class="tool-item-secondary" data-group="document" data-tool="markdown_pdf">
+                    <button type="button" class="tool-card is-secondary cat-doc" data-tool="markdown_pdf" data-mode="convert" data-prefer="pdf"
                             data-accept=".md,.markdown,.txt,text/markdown,text/plain">
-                        <span class="tool-ico"><?= $icon('doc', 'ic ic-xl') ?></span>
-                        <span class="tool-name">Markdown ke PDF</span>
-                        <span class="tool-desc">Render dokumen MD rapi siap cetak.</span>
+                        <span class="tool-ico"><?= $icon('doc', 'ic ic-md') ?></span>
+                        <span class="tool-body">
+                            <span class="tool-name">Markdown ke PDF</span>
+                            <span class="tool-desc">Render dokumen MD rapi siap cetak.</span>
+                        </span>
                     </button>
                 </li>
-                <li data-group="archive" data-tool="archive">
-                    <button type="button" class="tool-card cat-archive" data-tool="archive" data-mode="archive">
-                        <span class="tool-ico"><?= $icon('archive', 'ic ic-xl') ?></span>
-                        <span class="tool-name">Buat Arsip ZIP</span>
-                        <span class="tool-desc">Satukan file ke format ZIP.</span>
+                <?php endif ?>
+                <?php if ($tools['archive']): ?>
+                <li class="tool-item-secondary" data-group="archive" data-tool="archive">
+                    <button type="button" class="tool-card is-secondary cat-archive" data-tool="archive" data-mode="archive">
+                        <span class="tool-ico"><?= $icon('archive', 'ic ic-md') ?></span>
+                        <span class="tool-body">
+                            <span class="tool-name">Buat Arsip ZIP</span>
+                            <span class="tool-desc">Satukan banyak file ke format ZIP.</span>
+                        </span>
                         <span class="tool-flag" hidden>Segera hadir</span>
                     </button>
                 </li>
-                <li data-group="archive" data-tool="media">
-                    <button type="button" class="tool-card cat-archive is-soon" data-tool="media" data-soon="1" aria-disabled="true">
-                        <span class="tool-ico"><?= $icon('media', 'ic ic-xl') ?></span>
-                        <span class="tool-name">Audio &amp; Video</span>
-                        <span class="tool-desc">Ubah MP4, MP3, WAV (v1.1).</span>
+                <?php endif ?>
+                <?php if ($tools['media']): ?>
+                <li class="tool-item-secondary" data-group="archive" data-tool="media">
+                    <button type="button" class="tool-card is-secondary cat-archive is-soon" data-tool="media" data-soon="1" aria-disabled="true">
+                        <span class="tool-ico"><?= $icon('media', 'ic ic-md') ?></span>
+                        <span class="tool-body">
+                            <span class="tool-name">Audio &amp; Video</span>
+                            <span class="tool-desc">Ubah MP4, MP3, WAV (v1.1).</span>
+                        </span>
                         <span class="tool-flag">Segera hadir</span>
                     </button>
                 </li>
+                <?php endif ?>
             </ul>
         </div>
     </section>
@@ -197,7 +254,7 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
                 <div class="side-actions">
                     <p class="side-error" id="sideError" role="alert" hidden></p>
                     <button type="button" class="btn btn-primary btn-xl btn-block" id="startBtn" disabled>
-                        <span id="startBtnText">Konversi Sekarang</span><?= $icon('arrow-right') ?>
+                        <span id="startBtnText">Konversi Sekarang</span>
                     </button>
                 </div>
             </aside>

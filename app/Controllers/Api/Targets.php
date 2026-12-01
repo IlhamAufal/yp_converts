@@ -2,7 +2,7 @@
 
 namespace App\Controllers\Api;
 
-use App\Libraries\PublicText;
+use App\Domain\Engines\ArchiveTool;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class Targets extends BaseApiController
@@ -41,13 +41,16 @@ class Targets extends BaseApiController
                     $steps  = max($steps, $plan->stepCount());
                     $reason ??= $planner->unavailableReason($plan);
                 }
+                if ($reason !== null) { // engine tidak terpasang: target tidak ditampilkan
+                    continue;
+                }
 
                 $targets[] = [
                     'format'    => $def->id,
                     'name'      => $def->name,
                     'category'  => $def->category,
-                    'available' => $reason === null,
-                    'reason'    => PublicText::scrub($reason),
+                    'available' => true,
+                    'reason'    => null,
                     'steps'     => $steps,
                 ];
             }
@@ -55,10 +58,31 @@ class Targets extends BaseApiController
             usort($targets, static fn (array $a, array $b): int => [$a['category'], $a['name']] <=> [$b['category'], $b['name']]);
 
             $actions = [];
-            if (array_unique($sources) === ['pdf']) {
-                $actions[] = ['action' => 'merge_pdf', 'available' => false, 'reason' => 'Segera hadir'];
+            if ($sources === ['pdf'] && service('pdfMergeTool')->status()->available) {
+                $enough    = count($job['files']) >= 2;
+                $actions[] = [
+                    'action'    => 'merge_pdf',
+                    'available' => $enough,
+                    'reason'    => $enough ? null : 'Minimal 2 file PDF untuk digabung.',
+                ];
             }
-            $actions[] = ['action' => 'archive', 'available' => false, 'reason' => 'Segera hadir'];
+
+            // Arsip: zip hanya butuh ekstensi PHP; 7z butuh binary. Format tanpa engine tidak ditampilkan.
+            $archive = service('archiveTool');
+            $formats = [];
+            foreach (ArchiveTool::FORMATS as $fmt) {
+                if ($archive->status($fmt)->available) {
+                    $formats[] = ['format' => $fmt, 'available' => true, 'reason' => null];
+                }
+            }
+            if ($formats !== []) {
+                $actions[] = [
+                    'action'    => 'archive',
+                    'available' => true,
+                    'reason'    => null,
+                    'formats'   => $formats,
+                ];
+            }
 
             return $this->json([
                 'job_id'  => $job['id'],

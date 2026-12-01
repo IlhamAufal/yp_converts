@@ -18,6 +18,9 @@ final class RoutePlanner
     /** @var array<string, int> converterId => peringkat prioritas */
     private array $rank;
 
+    /** @var array<string, bool> converterId => tersedia (cache per instance) */
+    private array $availability = [];
+
     /**
      * @param Converter[]  $converters
      * @param list<string> $priority   Id converter; indeks kecil = prioritas tinggi.
@@ -174,6 +177,9 @@ final class RoutePlanner
     }
 
     /**
+     * Rute yang semua converternya tersedia selalu menang atas rute yang tidak bisa dijalankan;
+     * setelah itu biaya, jumlah langkah, lalu prioritas.
+     *
      * @param array{0: RoutePlan, 1: list<int>} $a
      * @param array{0: RoutePlan, 1: list<int>} $b
      */
@@ -182,6 +188,20 @@ final class RoutePlanner
         [$pa, $ra] = $a;
         [$pb, $rb] = $b;
 
-        return [$pa->totalCost, $pa->stepCount(), $ra] < [$pb->totalCost, $pb->stepCount(), $rb];
+        return [$this->runnable($pa) ? 0 : 1, $pa->totalCost, $pa->stepCount(), $ra]
+            < [$this->runnable($pb) ? 0 : 1, $pb->totalCost, $pb->stepCount(), $rb];
+    }
+
+    private function runnable(RoutePlan $plan): bool
+    {
+        foreach ($plan->edges as $edge) {
+            $id = $edge->converterId;
+            $this->availability[$id] ??= isset($this->converters[$id]) && $this->converters[$id]->status()->available;
+            if (! $this->availability[$id]) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

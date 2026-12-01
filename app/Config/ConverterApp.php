@@ -41,4 +41,7 @@ class ConverterApp extends BaseConfig
 
     /** Jumlah worker paralel. */
     public int $workerCount = 2;
+
+    /** Konversi JPG/PNG/WEBP/GIF/BMP lewat ekstensi GD bila ImageMagick tidak terpasang. */
+    public bool $gdImageFallback = true;
 }

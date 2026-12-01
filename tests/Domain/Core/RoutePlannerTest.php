@@ -11,6 +11,36 @@ use Tests\Domain\Core\Support\FakeConverter;
 
 final class RoutePlannerTest extends TestCase
 {
+    public function testRunnableRouteBeatsCheaperUnavailableRoute(): void
+    {
+        $missing  = new FakeConverter('magick', [new ConversionEdge('png', 'jpg', 'magick', 10)], 'Binary tidak ditemukan');
+        $fallback = new FakeConverter('gd', [new ConversionEdge('png', 'jpg', 'gd', 12)]);
+        $p        = new RoutePlanner([$missing, $fallback], ['magick', 'gd']);
+
+        $plan = $p->plan('png', 'jpg');
+        $this->assertSame('gd', $plan->edges[0]->converterId);
+        $this->assertTrue($p->isRouteAvailable($plan));
+    }
+
+    public function testCheaperRouteWinsWhenBothRunnable(): void
+    {
+        $magick = new FakeConverter('magick', [new ConversionEdge('png', 'jpg', 'magick', 10)]);
+        $gd     = new FakeConverter('gd', [new ConversionEdge('png', 'jpg', 'gd', 12)]);
+
+        $plan = (new RoutePlanner([$gd, $magick], ['magick', 'gd']))->plan('png', 'jpg');
+        $this->assertSame('magick', $plan->edges[0]->converterId);
+    }
+
+    public function testUnavailableRouteStillReturnedWhenNoAlternative(): void
+    {
+        $missing = new FakeConverter('magick', [new ConversionEdge('png', 'jpg', 'magick', 10)], 'Binary tidak ditemukan');
+        $p       = new RoutePlanner([$missing]);
+
+        $plan = $p->plan('png', 'jpg');
+        $this->assertNotNull($plan);
+        $this->assertFalse($p->isRouteAvailable($plan));
+    }
+
     public function testDirectRoute(): void
     {
         $p    = new RoutePlanner([FakeConverter::of('a', ['png>jpg'])]);

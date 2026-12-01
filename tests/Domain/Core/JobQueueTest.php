@@ -356,6 +356,28 @@ final class JobQueueTest extends TestCase
         $this->assertSame(0, $this->q->recoverStale(300));
     }
 
+    public function testHeartbeatKeepsLongRunningStepAlive(): void
+    {
+        [$job] = $this->queued();
+        $this->q->claimNext();
+        // Langkah lambat tanpa laporan progres, hanya heartbeat dari cancel probe.
+        for ($i = 0; $i < 4; $i++) {
+            $this->now += 200;
+            $this->q->heartbeat($job);
+        }
+        $this->assertSame(0, $this->q->recoverStale(300));
+        $this->assertSame('running', $this->q->getJob($job)['state']);
+    }
+
+    public function testHeartbeatIgnoresJobThatIsNotRunning(): void
+    {
+        [$job] = $this->queued();
+        $before = $this->q->getJob($job)['updated_at'];
+        $this->now += 500;
+        $this->q->heartbeat($job);
+        $this->assertSame($before, $this->q->getJob($job)['updated_at'], 'hanya job running yang diperbarui');
+    }
+
     public function testExpiredJobIdsAndDeleteCascade(): void
     {
         $draft = $this->q->createDraft('a', 50);

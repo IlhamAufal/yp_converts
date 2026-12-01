@@ -141,6 +141,9 @@ final class JobQueue
     // -------------------------------------------------------------- enqueue
 
     /**
+     * $stepsByFileId boleh kosong untuk aksi tanpa rute (merge_pdf, archive): tidak ada job_steps dan
+     * JobRunner menjalankan aksi lewat PdfMergeTool/ArchiveTool.
+     *
      * @param array<string, list<array{converterId:string, from:string, to:string}>> $stepsByFileId
      */
     public function enqueue(string $jobId, string $action, ?string $targetFormat, array $options, array $stepsByFileId): void
@@ -160,6 +163,14 @@ final class JobQueue
             foreach (array_keys($stepsByFileId) as $fid) {
                 if (! in_array((string) $fid, $fileIds, true)) {
                     throw new InvalidArgumentException('File bukan bagian dari job: ' . $fid);
+                }
+            }
+
+            if ($action === 'convert') {
+                foreach ($fileIds as $fid) {
+                    if (empty($stepsByFileId[(string) $fid])) {
+                        throw new InvalidArgumentException('Setiap file harus punya langkah konversi: ' . $fid);
+                    }
                 }
             }
 
@@ -306,6 +317,56 @@ final class JobQueue
         });
     }
 
+    /** Progres seragam untuk semua file job yang belum final (aksi gabungan: merge_pdf, archive). */
+    public function setJobProgress(string $jobId, int $percent): void
+    {
+        $percent = max(0, min(100, $percent));
+        $this->transaction(function () use ($jobId, $percent): void {
+            $this->run(
+                'UPDATE job_files SET progress = ?, state = \'running\' WHERE job_id = ? AND state IN (\'queued\', \'running\')',
+                [$percent, $jobId],
+            );
+            $this->run('UPDATE jobs SET updated_at = ? WHERE id = ?', [$this->now(), $jobId]);
+        });
+    }
+
+    /**
+     * Selesaikan semua file job sekaligus untuk aksi yang menghasilkan SATU file (merge_pdf, archive).
+     * Konvensi: file pembawa ($carrierFileId) memegang output_name/output_size; file lain 'done' tanpa output
+     * (output_name NULL), sehingga unduhan job = satu file dan ukuran tersimpan tidak terhitung ganda.
+     */
+    public function completeGroup(string $jobId, string $carrierFileId, string $outputName, int $outputSize): void
+    {
+        $this->transaction(function () use ($jobId, $carrierFileId, $outputName, $outputSize): void {
+            $ok = $this->scalar('SELECT COUNT(*) FROM job_files WHERE id = ? AND job_id = ?', [$carrierFileId, $jobId]);
+            if ((int) $ok !== 1) {
+                throw new InvalidArgumentException('File pembawa bukan bagian dari job.');
+            }
+            $this->run(
+                'UPDATE job_files SET state = \'done\', progress = 100, output_name = NULL, output_size = NULL, error = NULL
+                 WHERE job_id = ? AND id <> ?',
+                [$jobId, $carrierFileId],
+            );
+            $this->run(
+                'UPDATE job_files SET state = \'done\', progress = 100, output_name = ?, output_size = ?, error = NULL WHERE id = ?',
+                [$outputName, $outputSize, $carrierFileId],
+            );
+            $this->run('UPDATE jobs SET updated_at = ? WHERE id = ?', [$this->now(), $jobId]);
+        });
+    }
+
+    /** Gagalkan semua file job yang belum final dengan pesan yang sama (aksi gabungan). */
+    public function failJobFiles(string $jobId, string $error): void
+    {
+        $this->transaction(function () use ($jobId, $error): void {
+            $this->run(
+                'UPDATE job_files SET state = \'failed\', error = ? WHERE job_id = ? AND state IN (\'queued\', \'running\', \'uploaded\')',
+                [$this->clip($error), $jobId],
+            );
+            $this->run('UPDATE jobs SET updated_at = ? WHERE id = ?', [$this->now(), $jobId]);
+        });
+    }
+
     public function failFile(string $fileId, string $error): void
     {
         $this->transaction(function () use ($fileId, $error): void {
@@ -376,6 +437,15 @@ final class JobQueue
         $state = $this->scalar('SELECT state FROM jobs WHERE id = ?', [$jobId]);
 
         return $state === null || $state === 'canceled';
+    }
+
+    /**
+     * Tanda hidup worker: perbarui updated_at job yang masih running agar
+     * recoverStale tidak mengantrekan ulang langkah lambat yang masih berjalan.
+     */
+    public function heartbeat(string $jobId): void
+    {
+        $this->run('UPDATE jobs SET updated_at = ? WHERE id = ? AND state = \'running\'', [$this->now(), $jobId]);
     }
 
     // ------------------------------------------------------------- recovery

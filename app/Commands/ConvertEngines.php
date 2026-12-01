@@ -25,6 +25,8 @@ class ConvertEngines extends BaseCommand
     private const ENGINE_CONVERTERS = [
         'magick'  => 'imagemagick',
         'soffice' => 'libreoffice',
+        'gs'      => 'ghostscript',
+        'pandoc'  => 'pandoc',
     ];
 
     public function run(array $params)

@@ -6,8 +6,13 @@ use App\Domain\Core\Converter;
 use App\Domain\Core\FormatRegistry;
 use App\Domain\Core\JobQueue;
 use App\Domain\Core\RoutePlanner;
+use App\Domain\Engines\ArchiveTool;
+use App\Domain\Engines\GdImageConverter;
+use App\Domain\Engines\GhostscriptConverter;
+use App\Domain\Engines\PandocConverter;
 use App\Domain\Engines\ImageMagickConverter;
 use App\Domain\Engines\LibreOfficeConverter;
+use App\Domain\Engines\PdfMergeTool;
 use App\Domain\Infrastructure\EngineEnvironment;
 use App\Domain\Infrastructure\ProcessRunner;
 use App\Domain\Infrastructure\MysqlConnection;
@@ -92,7 +97,30 @@ class Services extends BaseService
         return [
             new ImageMagickConverter($env, $runner),
             new LibreOfficeConverter($env, $runner),
+            new GhostscriptConverter($env, $runner),
+            new PandocConverter($env, $runner),
+            new GdImageConverter(config(ConverterApp::class)->gdImageFallback),
         ];
+    }
+
+    /** Penggabung PDF (Ghostscript, engine key "gs"). */
+    public static function pdfMergeTool(bool $getShared = true): PdfMergeTool
+    {
+        if ($getShared) {
+            return static::getSharedInstance('pdfMergeTool');
+        }
+
+        return new PdfMergeTool(static::engineEnvironment(), static::processRunner());
+    }
+
+    /** Pembuat arsip: zip lewat ext-zip, 7z lewat binary (engine key "7z"). */
+    public static function archiveTool(bool $getShared = true): ArchiveTool
+    {
+        if ($getShared) {
+            return static::getSharedInstance('archiveTool');
+        }
+
+        return new ArchiveTool(static::engineEnvironment(), static::processRunner());
     }
 
     public static function routePlanner(bool $getShared = true): RoutePlanner

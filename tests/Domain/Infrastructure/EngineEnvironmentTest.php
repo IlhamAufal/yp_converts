@@ -31,6 +31,29 @@ final class EngineEnvironmentTest extends TestCase
         $this->assertFalse($st->available);
     }
 
+    public function testNullVersionArgsSkipsRunningBinary(): void
+    {
+        // Runner yang gagal bila dipanggil: cek versi tidak boleh menjalankan proses.
+        $runner = new class extends ProcessRunner {
+            public function run(array $command, ?string $cwd = null, int $timeoutSeconds = 60, ?callable $isCanceled = null, int $maxOutputBytes = 1048576, array $env = []): \App\Domain\Infrastructure\ProcessResult
+            {
+                throw new \LogicException('binary tidak boleh dijalankan');
+            }
+        };
+        $env = new EngineEnvironment(['soffice' => ['path' => PHP_BINARY, 'versionArgs' => null]], $runner);
+        $st  = $env->status('soffice');
+
+        $this->assertTrue($st->available);
+        $this->assertNull($st->version);
+    }
+
+    public function testNullVersionArgsStillRequiresBinary(): void
+    {
+        $st = $this->env(['soffice' => ['path' => '/tidak/ada/soffice', 'versionArgs' => null]])->status('soffice');
+
+        $this->assertFalse($st->available);
+    }
+
     public function testFakeEngineAvailable(): void
     {
         $env = $this->env(['fake' => [

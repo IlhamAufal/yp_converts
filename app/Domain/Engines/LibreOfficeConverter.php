@@ -28,20 +28,23 @@ final class LibreOfficeConverter implements Converter
         ['xlsx', 'xls'], ['pptx', 'ppt'],
     ];
 
-    /** Nilai opsi --convert-to per format target. */
+    /**
+     * Nilai opsi --convert-to per format target. Tanpa tanda kutip: command dijalankan tanpa shell,
+     * sehingga kutip akan ikut terkirim ke LibreOffice dan filter tidak dikenali.
+     */
     private const FILTERS = [
         'pdf'  => 'pdf',
-        'docx' => 'docx:"MS Word 2007 XML"',
-        'doc'  => 'doc:"MS Word 97"',
+        'docx' => 'docx:MS Word 2007 XML',
+        'doc'  => 'doc:MS Word 97',
         'odt'  => 'odt',
         'rtf'  => 'rtf',
         'txt'  => 'txt:Text',
         'html' => 'html',
-        'xlsx' => 'xlsx:"Calc MS Excel 2007 XML"',
-        'xls'  => 'xls:"MS Excel 97"',
+        'xlsx' => 'xlsx:Calc MS Excel 2007 XML',
+        'xls'  => 'xls:MS Excel 97',
         'ods'  => 'ods',
-        'pptx' => 'pptx:"Impress MS PowerPoint 2007 XML"',
-        'ppt'  => 'ppt:"MS PowerPoint 97"',
+        'pptx' => 'pptx:Impress MS PowerPoint 2007 XML',
+        'ppt'  => 'ppt:MS PowerPoint 97',
         'odp'  => 'odp',
     ];
 
@@ -133,6 +136,7 @@ final class LibreOfficeConverter implements Converter
             throw new RuntimeException('LibreOffice melewati batas waktu.');
         }
         if ($result->exitCode !== 0) {
+            $this->discardOutputs($step->outputDir, $base);
             $err = substr(trim($result->stderr), 0, 500);
             throw new RuntimeException("LibreOffice gagal (exit code {$result->exitCode}): {$err}");
         }

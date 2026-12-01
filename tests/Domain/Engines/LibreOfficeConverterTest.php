@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Domain\Engines;
 
+use App\Domain\Core\ConversionCanceled;
 use App\Domain\Core\ConversionStep;
 use App\Domain\Engines\LibreOfficeConverter;
 use App\Domain\Infrastructure\EngineEnvironment;
@@ -38,7 +39,12 @@ final class LibreOfficeConverterTest extends TestCase
     private function converter(?ProcessRunner $runner = null, string $path = '/opt/none/soffice'): LibreOfficeConverter
     {
         $runner ??= new ProcessRunner();
-        $env = new EngineEnvironment(['soffice' => ['path' => $path, 'timeout' => 30]], $runner);
+        $env = new EngineEnvironment(['soffice' => [
+            'path'        => $path,
+            'timeout'     => 30,
+            // Windows: soffice.exe --version menggantung (dialog), jadi cek versi dilewati.
+            'versionArgs' => PHP_OS_FAMILY === 'Windows' ? null : ['--version'],
+        ]], $runner);
 
         return new LibreOfficeConverter($env, $runner);
     }
@@ -93,7 +99,7 @@ final class LibreOfficeConverterTest extends TestCase
             $this->assertContains($flag, $cmd);
         }
         $i = array_search('--convert-to', $cmd, true);
-        $this->assertSame('docx:"MS Word 2007 XML"', $cmd[$i + 1]);
+        $this->assertSame('docx:MS Word 2007 XML', $cmd[$i + 1], 'tanpa tanda kutip literal');
         $this->assertSame($this->tmp . DIRECTORY_SEPARATOR . 'out', $cmd[array_search('--outdir', $cmd, true) + 1]);
         $this->assertSame('./-evil.docx', end($cmd));
 
@@ -224,5 +230,44 @@ final class LibreOfficeConverterTest extends TestCase
         $out = $c->convert($this->step('txt', 'pdf', $input), static function (int $p): void {});
         $this->assertStringStartsWith('%PDF', (string) file_get_contents($out[0]));
         $this->assertSame("Halo dunia\n", file_get_contents($input));
+    }
+
+    public function testCanceledProcessThrowsConversionCanceledAndCleansUp(): void
+    {
+        $input = $this->tmp . DIRECTORY_SEPARATOR . 'in.docx';
+        file_put_contents($input, 'ORIGINAL');
+
+        $runner = new class () extends ProcessRunner {
+            public mixed $received = null;
+
+            public function run(
+                array $command,
+                ?string $cwd = null,
+                int $timeoutSeconds = 60,
+                ?callable $isCanceled = null,
+                int $maxOutputBytes = 1048576,
+                array $env = [],
+            ): ProcessResult {
+                $this->received = $isCanceled;
+                $in             = end($command);
+                $outDir         = $command[array_search('--outdir', $command, true) + 1];
+                file_put_contents($outDir . DIRECTORY_SEPARATOR . pathinfo($in, PATHINFO_FILENAME) . '.pdf', 'partial');
+
+                return new ProcessResult(137, '', '', false, true, 5);
+            }
+        };
+
+        $flag = static fn (): bool => true;
+        $step = new ConversionStep('libreoffice', 'docx', 'pdf', $input, $this->tmp . '/out', $this->tmp . '/work', [], $flag);
+
+        try {
+            $this->converter($runner)->convert($step, static function (int $p): void {});
+            $this->fail('Harus melempar ConversionCanceled.');
+        } catch (ConversionCanceled) {
+            $this->assertSame($flag, $runner->received);
+            $this->assertSame([], glob($this->tmp . '/out/*') ?: [], 'Output parsial harus dihapus.');
+            $this->assertSame([], glob($this->tmp . '/work/*.docx') ?: [], 'Salinan input harus dihapus.');
+            $this->assertSame('ORIGINAL', file_get_contents($input));
+        }
     }
 }

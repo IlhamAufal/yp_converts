@@ -50,6 +50,10 @@ class ConvertWorker extends BaseCommand
             static function (string $m): void {
                 CLI::write(date('H:i:s') . ' ' . $m);
             },
+            300,
+            0.5,
+            Services::pdfMergeTool(),
+            Services::archiveTool(),
         );
 
         $this->recover($queue, $stale);

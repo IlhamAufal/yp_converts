@@ -148,3 +148,9 @@ $RECYCLE.BIN/
 docs
 PLAN.md
 tests
+# Salinan engine portabel (besar, biner pihak ketiga); hanya skrip penyalin yang dilacak.
+/engines/*
+!/engines/copy-from-system.ps1
+anti-slop
+motion
+engines

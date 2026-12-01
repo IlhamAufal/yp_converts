@@ -1,5 +1,5 @@
 /*
- * api-client.js — pembungkus fetch/XHR untuk API yp_convert.
+ * api-client.js - pembungkus fetch/XHR untuk API yp_convert.
  * - Menyertakan header CSRF (dari <meta>) pada setiap POST/DELETE.
  * - Memperbarui token bila server mengirim header token baru.
  * - 403 csrf_failed: muat ulang token sekali (GET /api/status) lalu ulangi request.
