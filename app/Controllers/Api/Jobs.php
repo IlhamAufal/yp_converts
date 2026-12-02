@@ -194,6 +194,32 @@ class Jobs extends BaseApiController
     }
 
     /** GET /api/session/jobs */
+    /** GET /api/session/draft: draft aktif milik pemanggil beserta file-nya (untuk memulihkan ruang kerja setelah refresh). */
+    public function draft(): ResponseInterface
+    {
+        return $this->guard(function (): ResponseInterface {
+            $id = $this->queue()->findDraft($this->ownerHash());
+            $job = $id === null ? null : $this->queue()->getJob($id);
+            if ($job === null || $job['files'] === []) {
+                return $this->json(['draft' => null]);
+            }
+
+            $files = [];
+            foreach ($job['files'] as $f) {
+                $def     = $this->registry()->get((string) $f['source_format']);
+                $files[] = [
+                    'id'       => (string) $f['id'],
+                    'name'     => (string) $f['original_name'],
+                    'size'     => (int) $f['size'],
+                    'format'   => (string) $f['source_format'],
+                    'category' => $def === null ? '' : $def->category,
+                ];
+            }
+
+            return $this->json(['draft' => ['id' => (string) $job['id'], 'files' => $files]]);
+        });
+    }
+
     public function mine(): ResponseInterface
     {
         return $this->guard(fn (): ResponseInterface => $this->json([

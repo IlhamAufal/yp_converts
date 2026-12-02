@@ -14,6 +14,7 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
     $routes->get('targets', 'Targets::index');
 
     $routes->get('session/jobs', 'Jobs::mine');
+    $routes->get('session/draft', 'Jobs::draft');
     $routes->post('jobs', 'Jobs::create');
     $routes->get('jobs/(:segment)/download', 'Jobs::download/$1');
     $routes->get('jobs/(:segment)', 'Jobs::show/$1');

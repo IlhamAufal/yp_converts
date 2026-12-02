@@ -131,105 +131,33 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
             <p class="tool-notice" id="toolNotice" role="status" aria-live="polite" hidden></p>
 
             <ul class="tool-grid" id="toolGrid">
-                <?php if ($tools['office_pdf']): ?>
-                <li class="tool-item-primary" data-group="document" data-tool="office_pdf">
-                    <button type="button" class="tool-card is-primary cat-pdf" data-tool="office_pdf" data-mode="convert" data-prefer="pdf"
-                            data-accept=".doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.html">
-                        <span class="tool-ico"><?= $icon('pdf', 'ic ic-xl') ?></span>
+                <?php foreach (config('Tools')->items as $tool): ?>
+                <?php if (! ($tools[$tool['id']] ?? false)) { continue; } ?>
+                <?php
+                $primary = $tool['tier'] === 'primary';
+                $soon    = $tool['flag'] === 'soon';
+                $btnCls  = 'tool-card ' . ($primary ? 'is-primary' : 'is-secondary') . ' ' . $tool['cat'] . ($soon ? ' is-soon' : '');
+                ?>
+                <li class="tool-item-<?= $primary ? 'primary' : 'secondary' ?>" data-group="<?= esc($tool['group'], 'attr') ?>" data-tool="<?= esc($tool['id'], 'attr') ?>">
+                    <button type="button" class="<?= $btnCls ?>" data-tool="<?= esc($tool['id'], 'attr') ?>"<?php
+                        if ($soon): ?> data-soon="1" aria-disabled="true"<?php endif;
+                        if ($tool['mode'] !== null): ?> data-mode="<?= esc($tool['mode'], 'attr') ?>"<?php endif;
+                        if ($tool['prefer'] !== null): ?> data-prefer="<?= esc($tool['prefer'], 'attr') ?>"<?php endif;
+                        if ($tool['accept'] !== null): ?> data-accept="<?= esc($tool['accept'], 'attr') ?>"<?php endif ?>>
+                        <span class="tool-ico"><?= $icon($tool['icon'], $primary ? 'ic ic-xl' : 'ic ic-md') ?></span>
                         <span class="tool-body">
-                            <span class="tool-name">Office ke PDF</span>
-                            <span class="tool-desc">Ubah dokumen Word, Excel, dan PowerPoint menjadi PDF siap cetak.</span>
-                            <span class="tool-formats">DOCX · XLSX · PPTX · ODT · RTF</span>
+                            <span class="tool-name"><?= esc($tool['name']) ?></span>
+                            <span class="tool-desc"><?= esc($tool['desc']) ?></span>
+                            <?php if ($tool['formats'] !== null): ?>
+                            <span class="tool-formats"><?= esc($tool['formats']) ?></span>
+                            <?php endif ?>
                         </span>
+                        <?php if ($tool['flag'] !== null): ?>
+                        <span class="tool-flag"<?= $soon ? '' : ' hidden' ?>>Segera hadir</span>
+                        <?php endif ?>
                     </button>
                 </li>
-                <?php endif ?>
-                <?php if ($tools['image']): ?>
-                <li class="tool-item-primary" data-group="image" data-tool="image">
-                    <button type="button" class="tool-card is-primary cat-image" data-tool="image" data-mode="convert"
-                            data-accept="image/*,.svg,.ico,.bmp,.tif,.tiff,.webp">
-                        <span class="tool-ico"><?= $icon('image', 'ic ic-xl') ?></span>
-                        <span class="tool-body">
-                            <span class="tool-name">Konversi Gambar</span>
-                            <span class="tool-desc">Ubah JPG, PNG, WEBP, SVG, dan ICO antar format dengan cepat.</span>
-                            <span class="tool-formats">JPG · PNG · WEBP · SVG · ICO</span>
-                        </span>
-                    </button>
-                </li>
-                <?php endif ?>
-                <?php if ($tools['pdf_image']): ?>
-                <li class="tool-item-secondary" data-group="document" data-tool="pdf_image">
-                    <button type="button" class="tool-card is-secondary cat-doc" data-tool="pdf_image" data-mode="convert" data-prefer="png"
-                            data-accept=".pdf,application/pdf">
-                        <span class="tool-ico"><?= $icon('pdf-img', 'ic ic-md') ?></span>
-                        <span class="tool-body">
-                            <span class="tool-name">PDF ke Gambar</span>
-                            <span class="tool-desc">Ekstrak halaman PDF ke PNG/JPG.</span>
-                        </span>
-                    </button>
-                </li>
-                <?php endif ?>
-                <?php if ($tools['pdf_docx']): ?>
-                <li class="tool-item-secondary" data-group="document" data-tool="pdf_docx">
-                    <button type="button" class="tool-card is-secondary cat-doc" data-tool="pdf_docx" data-mode="convert" data-prefer="docx"
-                            data-accept=".pdf,application/pdf">
-                        <span class="tool-ico"><?= $icon('doc', 'ic ic-md') ?></span>
-                        <span class="tool-body">
-                            <span class="tool-name">PDF ke DOCX</span>
-                            <span class="tool-desc">Ubah PDF jadi dokumen Word — teks, tabel, dan gambar ikut terbawa.</span>
-                        </span>
-                    </button>
-                </li>
-                <?php endif ?>
-                <?php if ($tools['merge_pdf']): ?>
-                <li class="tool-item-secondary" data-group="document" data-tool="merge_pdf">
-                    <button type="button" class="tool-card is-secondary cat-pdf" data-tool="merge_pdf" data-mode="merge_pdf"
-                            data-accept=".pdf,application/pdf">
-                        <span class="tool-ico"><?= $icon('merge', 'ic ic-md') ?></span>
-                        <span class="tool-body">
-                            <span class="tool-name">Gabung PDF</span>
-                            <span class="tool-desc">Satukan beberapa PDF sesuai urutan.</span>
-                        </span>
-                        <span class="tool-flag" hidden>Segera hadir</span>
-                    </button>
-                </li>
-                <?php endif ?>
-                <?php if ($tools['markdown_pdf']): ?>
-                <li class="tool-item-secondary" data-group="document" data-tool="markdown_pdf">
-                    <button type="button" class="tool-card is-secondary cat-doc" data-tool="markdown_pdf" data-mode="convert" data-prefer="pdf"
-                            data-accept=".md,.markdown,.txt,text/markdown,text/plain">
-                        <span class="tool-ico"><?= $icon('doc', 'ic ic-md') ?></span>
-                        <span class="tool-body">
-                            <span class="tool-name">Markdown ke PDF</span>
-                            <span class="tool-desc">Render dokumen MD rapi siap cetak.</span>
-                        </span>
-                    </button>
-                </li>
-                <?php endif ?>
-                <?php if ($tools['archive']): ?>
-                <li class="tool-item-secondary" data-group="archive" data-tool="archive">
-                    <button type="button" class="tool-card is-secondary cat-archive" data-tool="archive" data-mode="archive">
-                        <span class="tool-ico"><?= $icon('archive', 'ic ic-md') ?></span>
-                        <span class="tool-body">
-                            <span class="tool-name">Buat Arsip ZIP</span>
-                            <span class="tool-desc">Satukan banyak file ke format ZIP.</span>
-                        </span>
-                        <span class="tool-flag" hidden>Segera hadir</span>
-                    </button>
-                </li>
-                <?php endif ?>
-                <?php if ($tools['media']): ?>
-                <li class="tool-item-secondary" data-group="archive" data-tool="media">
-                    <button type="button" class="tool-card is-secondary cat-archive is-soon" data-tool="media" data-soon="1" aria-disabled="true">
-                        <span class="tool-ico"><?= $icon('media', 'ic ic-md') ?></span>
-                        <span class="tool-body">
-                            <span class="tool-name">Audio &amp; Video</span>
-                            <span class="tool-desc">Ubah MP4, MP3, WAV (v1.1).</span>
-                        </span>
-                        <span class="tool-flag">Segera hadir</span>
-                    </button>
-                </li>
-                <?php endif ?>
+                <?php endforeach ?>
             </ul>
         </div>
     </section>
@@ -332,7 +260,10 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
 </aside>
 
 <!-- Dialog konfirmasi -->
-<dialog class="confirm-modal" id="confirmModal" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
+<dialog class="confirm-modal is-warning" id="confirmModal" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
+    <div class="confirm-media" id="confirmMedia">
+        <img src="<?= esc(base_url('assets/img/warning-gummy.png'), 'attr') ?>" alt="" width="132" height="122">
+    </div>
     <h2 class="confirm-title" id="confirmTitle">Konfirmasi</h2>
     <p class="confirm-msg" id="confirmMsg"></p>
     <div class="confirm-actions">

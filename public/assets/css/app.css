@@ -562,6 +562,10 @@ img { max-width: 100%; }
   background: var(--yp-bg-surface); color: var(--yp-text-primary); box-shadow: var(--yp-shadow-pop);
 }
 .confirm-modal::backdrop { background: var(--yp-scrim); }
+.confirm-media { display: flex; justify-content: center; margin-bottom: 14px; }
+.confirm-media img { width: 132px; height: auto; }
+.confirm-modal:not(.is-warning) .confirm-media { display: none; }
+.confirm-modal.is-warning .confirm-title, .confirm-modal.is-warning .confirm-msg { text-align: center; }
 .confirm-title { margin: 0 0 8px; font-size: var(--yp-fs-h2); }
 .confirm-msg { margin: 0 0 20px; color: var(--yp-text-secondary); }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 10px; }

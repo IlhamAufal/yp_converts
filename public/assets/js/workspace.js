@@ -161,7 +161,7 @@
       'pgCard', 'pgIcon', 'pgSub', 'pgBar', 'pgFill', 'pgNum', 'pgNet', 'pgLive', 'pgFiles', 'dlAll', 'dlList', 'ttlNote', 'ttlText', 'cancelBtn', 'againBtn',
       'enginePill', 'enginePillText', 'engineTipTitle', 'engineTipList', 'themeToggle',
       'upStrip', 'upText', 'upPct', 'upBar', 'upFill',
-      'confirmModal', 'confirmTitle', 'confirmMsg', 'confirmYes', 'confirmNo',
+      'confirmModal', 'confirmMedia', 'confirmTitle', 'confirmMsg', 'confirmYes', 'confirmNo',
       'pdfModal', 'pdfTitle', 'pdfBody', 'pdfStatus', 'pdfCanvas', 'pdfPrev', 'pdfNext', 'pdfPage', 'pdfClose',
       'historyBtn', 'historyDrawer', 'drawerClose', 'drawerBody', 'scrim', 'siteHeader', 'main'
     ].forEach(function (id) { E[id] = $(id); });
@@ -208,9 +208,23 @@
   /* ------------------------------------------------------------------ tampilan */
   var VIEW_TITLE = { home: 'YuSwitch! - Konversi File', workspace: 'Ruang Kerja - YuSwitch!', progress: 'Progres - YuSwitch!' };
 
+  /* Tampilan progres punya URL (#job=<id>) supaya refresh dan tombol Back browser berfungsi. Ruang kerja sengaja tanpa URL. */
+  var JOB_HASH = /^#job=([0-9A-Za-z_-]{8,64})$/;
+
+  function syncJobUrl(name) {
+    var cur = JOB_HASH.exec(location.hash);
+    if (name === 'progress' && S.job && S.job.id) {
+      if (cur && cur[1] === S.job.id) { return; }
+      history.pushState({ view: 'progress' }, '', '#job=' + encodeURIComponent(S.job.id));
+    } else if (name !== 'progress' && cur) {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  }
+
   function showView(name, opts) {
     opts = opts || {};
     S.view = name;
+    syncJobUrl(name);
     E.viewHome.hidden = name !== 'home';
     E.viewWorkspace.hidden = name !== 'workspace';
     E.viewProgress.hidden = name !== 'progress';
@@ -296,6 +310,9 @@
   function confirmDialog(opts, onYes) {
     var d = E.confirmModal;
     if (typeof d.showModal !== 'function') { if (window.confirm(opts.message)) { onYes(); } return; }
+    var warning = opts.kind !== 'info';
+    d.classList.toggle('is-warning', warning);
+    E.confirmMedia.hidden = !warning;
     E.confirmTitle.textContent = opts.title || 'Konfirmasi';
     E.confirmMsg.textContent = opts.message;
     E.confirmYes.textContent = opts.yes || 'Lanjutkan';
@@ -316,7 +333,12 @@
       title: 'Kembali ke Beranda?',
       message: 'File di ruang kerja akan dibuang. Lanjutkan?',
       yes: 'Ya, Kembali'
-    }, go);
+    }, function () { discardDraft(); go(); });
+  }
+
+  /* File di ruang kerja dibuang dari server juga, supaya tidak muncul lagi saat draft dipulihkan. */
+  function discardDraft() {
+    if (S.jobId) { api.del('jobs/' + encodeURIComponent(S.jobId)).then(null, function () { /* cleanup server akan menghapusnya */ }); }
   }
 
   function resetAll() {
@@ -985,6 +1007,14 @@
     return isFinite(n) ? n : 0;
   }
 
+  /* Urutan tampil format tujuan: yang cocok dengan alat yang dipilih (S.prefer) paling atas, lalu yang umum dipakai. */
+  var POPULAR = ['pdf', 'docx', 'png', 'jpg', 'xlsx', 'pptx', 'webp', 'txt', 'zip'];
+  function targetRank(t) {
+    if (S.prefer && t.format === S.prefer) { return -1; }
+    var i = POPULAR.indexOf(String(t.format));
+    return i === -1 ? POPULAR.length : i;
+  }
+
   function renderTargets() {
     var root = E.targetSelector;
     root.setAttribute('aria-busy', 'false');
@@ -1011,13 +1041,17 @@
       if (!groups[c]) { groups[c] = []; order.push(c); }
       groups[c].push(t);
     });
+    function groupRank(c) { return Math.min.apply(null, groups[c].filter(function (t) { return t.available; }).map(targetRank).concat([99])); }
+    order.sort(function (a, b) { return groupRank(a) - groupRank(b); });
 
     var uid = 0;
     order.forEach(function (c) {
       var fs = h('fieldset', 'tg-group');
       fs.appendChild(h('legend', null, catLabel(c)));
       var grid = h('div', 'tg-grid');
-      groups[c].sort(function (a, b) { return (b.available ? 1 : 0) - (a.available ? 1 : 0); });
+      groups[c].sort(function (a, b) {
+        return ((b.available ? 1 : 0) - (a.available ? 1 : 0)) || (targetRank(a) - targetRank(b));
+      });
       groups[c].forEach(function (t) {
         var fmt = String(t.format || '');
         var steps = stepCount(t.steps);
@@ -1033,6 +1067,7 @@
           var box = h('span', 'tg-box');
           var txt = h('span', null, fmt);
           box.appendChild(txt);
+          if (S.prefer && fmt === S.prefer) { box.appendChild(h('span', 'tg-steps', 'Disarankan')); box.style.flexDirection = 'column'; box.style.gap = '0'; }
           if (steps > 1) { box.appendChild(h('span', 'tg-steps', steps + ' langkah')); box.style.flexDirection = 'column'; box.style.gap = '0'; }
           lab.appendChild(input);
           lab.appendChild(box);
@@ -1354,9 +1389,43 @@
       renderJob(job);
       if (!TERMINAL[job.state]) { startPolling(job.id); }
     }, function (err) {
+      if (JOB_HASH.test(location.hash) && S.view !== 'progress') { history.replaceState(null, '', location.pathname + location.search); }
       if (err.status === 404) { toast('Job sudah dihapus karena kedaluwarsa.', 'warn'); }
       else { toast(err.message, 'error'); }
     });
+  }
+
+  /* Pulihkan draft (file yang sudah terunggah) setelah refresh atau tab ditutup, agar tidak tersembunyi di server. */
+  function restoreDraft() {
+    var state = S;
+    api.get('session/draft').then(function (res) {
+      var d = res && res.draft;
+      if (state !== S || !d || !d.files || !d.files.length || S.view !== 'home' || S.files.length) { return; }
+      S.jobId = d.id;
+      S.mode = 'convert';
+      d.files.forEach(function (f) {
+        S.files.push({
+          key: 'f' + (++S.seq), file: null, id: f.id, name: f.name, size: f.size, format: f.format, category: f.category || '',
+          status: 'done', progress: 1, thumb: null, node: null, retries: 0, abort: null, mime: ''
+        });
+      });
+      showView('workspace');
+      updateModeUi();
+      renderFiles();
+      renderTargetPlaceholder();
+      uploadsSettled();
+      toast('File dari sesi sebelumnya dipulihkan.', null, 4000);
+    }, function () { /* abaikan: beranda tetap bisa dipakai */ });
+  }
+
+  /* Back/Forward browser: keluar dari progres kembali ke beranda; #job=<id> membuka job tersebut. */
+  function onPopState() {
+    var m = JOB_HASH.exec(location.hash);
+    if (m) {
+      if (S.view !== 'progress' || !S.job || S.job.id !== m[1]) { openJob(m[1]); }
+    } else if (S.view === 'progress') {
+      goHomeSilently();
+    }
   }
 
   /* ------------------------------------------------------------------ status engine */
@@ -1614,6 +1683,9 @@
     initPdfPreview();
     updateModeUi();
     applyFilter('all');
+    window.addEventListener('popstate', onPopState);
+    var initialJob = JOB_HASH.exec(location.hash);
+    if (initialJob) { openJob(initialJob[1]); } else { restoreDraft(); }
     loadStatus();
     setInterval(loadStatus, 60000);
   }
