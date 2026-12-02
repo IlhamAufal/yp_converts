@@ -28,14 +28,16 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
     <script src="<?= esc(base_url('assets/js/api-client.js'), 'attr') ?>" defer></script>
     <script src="<?= esc(base_url('assets/js/workspace.js'), 'attr') ?>" defer></script>
 </head>
-<body data-icons="<?= esc($iconSprite, 'attr') ?>">
+<body data-icons="<?= esc($iconSprite, 'attr') ?>"
+      data-pdfjs="<?= esc(base_url('assets/vendor/pdfjs/pdf.min.js'), 'attr') ?>"
+      data-pdfjs-worker="<?= esc(base_url('assets/vendor/pdfjs/pdf.worker.min.js'), 'attr') ?>">
 <a class="skip-link" href="#main">Lewati ke konten utama</a>
 
 <header class="site-header" id="siteHeader">
     <div class="topbar">
         <a class="brand" href="#" id="brandLink" aria-label="YuSwitch, kembali ke beranda">
             <img src="<?= esc(base_url('assets/img/logo-yp.svg'), 'attr') ?>" width="36" height="36" alt="">
-            <span class="brand-text">YuSwitch</span>
+            <span class="brand-text">YuSwitch!</span>
         </a>
 
         <nav class="topnav" id="topNav" aria-label="Menu alat">
@@ -94,7 +96,7 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
                 <h1 id="homeTitle" tabindex="-1">Konversi file cepat, langsung di browser.</h1>
                 <p class="lead">Seret file ke panel unggah atau pilih alat di bawah sesuai kebutuhan.</p>
                 <ul class="hero-specs" aria-label="Ketentuan pemrosesan">
-                    <li>Maks. 100 MB/file</li>
+                    <li>Maks. <?= esc((string) (int) round(config('ConverterApp')->maxFileBytes / 1048576)) ?> MB/file</li>
                     <li>Otomatis terhapus dalam <span id="homeTtl">1 jam</span></li>
                     <li>Tanpa akun</li>
                 </ul>
@@ -242,6 +244,15 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
 
         <div class="ws-split">
             <div class="ws-canvas" id="wsCanvas">
+                <div class="up-strip" id="upStrip" hidden>
+                    <div class="up-head">
+                        <span class="up-text" id="upText" role="status" aria-live="polite"></span>
+                        <span class="up-pct" id="upPct">0%</span>
+                    </div>
+                    <div class="progress up-bar" id="upBar" role="progressbar" aria-label="Progres unggah keseluruhan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                        <div class="progress-fill" id="upFill"></div>
+                    </div>
+                </div>
                 <p class="ws-note" id="wsNote" hidden></p>
                 <ul class="file-grid" id="fileGrid" aria-label="Daftar file"></ul>
             </div>
@@ -319,6 +330,33 @@ $icon = static function (string $name, string $class = 'ic') use ($iconSprite): 
     <p class="drawer-sub">Job pada sesi browser ini. Dihapus otomatis saat kedaluwarsa.</p>
     <div class="drawer-body" id="drawerBody" aria-live="polite"></div>
 </aside>
+
+<!-- Dialog konfirmasi -->
+<dialog class="confirm-modal" id="confirmModal" aria-labelledby="confirmTitle" aria-describedby="confirmMsg">
+    <h2 class="confirm-title" id="confirmTitle">Konfirmasi</h2>
+    <p class="confirm-msg" id="confirmMsg"></p>
+    <div class="confirm-actions">
+        <button type="button" class="btn btn-secondary" id="confirmNo">Batal</button>
+        <button type="button" class="btn btn-primary" id="confirmYes">Lanjutkan</button>
+    </div>
+</dialog>
+
+<!-- Pratinjau PDF -->
+<dialog class="pdf-modal" id="pdfModal" aria-labelledby="pdfTitle">
+    <div class="pdf-head">
+        <h2 class="pdf-title" id="pdfTitle">Pratinjau PDF</h2>
+        <button type="button" class="icon-btn" id="pdfClose" aria-label="Tutup pratinjau" data-tip="Tutup"><?= $icon('x') ?></button>
+    </div>
+    <div class="pdf-body" id="pdfBody">
+        <p class="pdf-status" id="pdfStatus" role="status" aria-live="polite"></p>
+        <canvas id="pdfCanvas" hidden></canvas>
+    </div>
+    <div class="pdf-foot">
+        <button type="button" class="btn btn-secondary" id="pdfPrev"><?= $icon('arrow-left') ?><span>Sebelumnya</span></button>
+        <span class="pdf-page" id="pdfPage" aria-live="polite">-</span>
+        <button type="button" class="btn btn-secondary" id="pdfNext"><span>Berikutnya</span><?= $icon('arrow-right') ?></button>
+    </div>
+</dialog>
 
 <div class="toasts" id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
 

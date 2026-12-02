@@ -1,6 +1,6 @@
 {
     "name": "yp/yp-convert",
-    "description": "yp_convert: web konversi file internal (CodeIgniter 4)",
+    "description": "YuSwitch!: web konversi file internal (CodeIgniter 4)",
     "license": "proprietary",
     "type": "project",
     "require": {

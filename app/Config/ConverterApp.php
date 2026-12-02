@@ -10,8 +10,8 @@ use CodeIgniter\Config\BaseConfig;
  */
 class ConverterApp extends BaseConfig
 {
-    /** Ukuran maksimum satu file (byte). Default 100 MB. */
-    public int $maxFileBytes = 100 * 1024 * 1024;
+    /** Ukuran maksimum satu file (byte). Default 10 MB. */
+    public int $maxFileBytes = 10 * 1024 * 1024;
 
     /** Total ukuran maksimum satu job (byte). Default 500 MB. */
     public int $maxJobBytes = 500 * 1024 * 1024;
